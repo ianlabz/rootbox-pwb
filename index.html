@@ -714,6 +714,28 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     .asset-box { max-width: 92vw; max-height: 92vh; display: flex; flex-direction: column; background: var(--bg-sidebar); border: 1px solid var(--border-light); }
     .asset-body { display: flex; align-items: center; justify-content: center; min-width: 300px; min-height: 120px; padding: 16px; overflow: auto; background: repeating-conic-gradient(#2a2a2a 0% 25%, #222 0% 50%) 50% / 16px 16px; color: var(--text-dim); font-size: 12px; }
     .asset-body img, .asset-body video { max-width: 86vw; max-height: 74vh; }
+    .ai-overlay { display: none; position: fixed; inset: 0; z-index: 1006; background: rgba(0, 0, 0, 0.65); padding: 24px; align-items: center; justify-content: center; }
+    .ai-overlay.open { display: flex; }
+    .ai-window { width: 100%; max-width: 820px; max-height: 100%; display: flex; flex-direction: column; background: var(--bg-sidebar); border: 1px solid var(--border-light); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
+    .ai-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--border); font: 12px var(--mono); color: var(--text-bright); }
+    .ai-settings, .ai-main { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; overflow: auto; }
+    .ai-settings label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--text-dim); }
+    .ai-settings label.ai-chk { flex-direction: row; align-items: center; gap: 6px; }
+    .ai-note { margin: 0; font-size: 11px; line-height: 1.5; color: var(--text-dim); }
+    .ai-ctx { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; font-size: 12px; color: var(--text); }
+    .ai-ctx label { display: flex; align-items: center; gap: 5px; }
+    .ai-ctx small { color: var(--text-dim); }
+    .ai-quick, .ai-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+    #aiPrompt { min-height: 70px; resize: vertical; font: 13px/1.5 var(--mono); }
+    .ai-out { font-size: 13px; line-height: 1.55; }
+    .ai-text { white-space: pre-wrap; margin: 6px 0; color: var(--text); }
+    .ai-code { margin: 8px 0; border: 1px solid var(--border); background: var(--bg-editor); }
+    .ai-code-bar { display: flex; justify-content: space-between; align-items: center; padding: 3px 8px; background: #2a2a2a; font: 11px var(--mono); color: var(--text-dim); }
+    .ai-code-bar .btn { margin-left: 4px; }
+    .ai-code pre { margin: 0; padding: 8px 10px; max-height: 340px; overflow: auto; font: 12.5px/1.5 var(--mono); color: var(--text); }
+    #aiDiffOv { z-index: 1008; }
+    #aiDiffBody { max-height: 60vh; overflow: auto; margin: 0; padding: 8px 0; font: 12.5px/1.6 var(--mono); white-space: pre; }
+    #aiDiffBody div { padding: 0 14px; }
     #btnOpenDisk.on { color: #4ec9b0; }
     #btnInspect.on { background: var(--accent-dim); color: #fff; }
     .drop-hint { display: none; position: fixed; inset: 12px; z-index: 1300; align-items: center; justify-content: center; border: 2px dashed var(--accent); background: rgba(0, 122, 204, 0.12); color: var(--text-bright); font-size: 14px; pointer-events: none; }
@@ -1213,6 +1235,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     <div class="fe-head" id="feHead">
       <div><span id="fileEditorName">arquivo.js</span><span class="dirty" title="alterações não salvas">●</span></div>
       <span class="fe-pos" id="fePos">Ln 1, Col 1</span>
+      <button class="btn btn-sm" id="btnAiEditor" title="Assistente de IA (Ctrl+I)">✦ IA</button>
       <button class="btn btn-sm" id="btnHist" title="Histórico de versões deste arquivo">⟲ Histórico</button>
       <button class="btn btn-sm" id="btnLive" title="Preview ao vivo ao lado do editor (F6)">◧ Ao vivo</button>
       <button class="btn btn-sm" id="btnRunFromEditor" title="Rodar (F5)"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20"></polygon></svg> Rodar</button>
@@ -1301,6 +1324,50 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   </div>
 </div>
 
+<!-- ═══ ASSISTENTE DE IA ═══ -->
+<div class="ai-overlay" id="aiOverlay">
+  <div class="ai-window">
+    <div class="ai-head">
+      <span>Assistente de IA</span>
+      <span><button class="icon-btn" id="aiGear" title="Configurar chave e modelo">⚙</button> <button class="icon-btn" id="aiClose" title="Fechar (Esc)">×</button></span>
+    </div>
+    <div class="ai-settings hidden" id="aiSettings">
+      <label>Provedor
+        <select id="aiProv"><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI / compatível</option></select>
+      </label>
+      <label>Modelo <input type="text" id="aiModel" autocomplete="off" spellcheck="false"></label>
+      <label>Endereço da API (opcional) <input type="text" id="aiBase" autocomplete="off" spellcheck="false"></label>
+      <label>Chave de API <input type="password" id="aiKey" autocomplete="off" spellcheck="false"></label>
+      <label class="ai-chk"><input type="checkbox" id="aiRemember"> Lembrar a chave neste navegador</label>
+      <p class="ai-note">O que você marcar para enviar vai para o provedor que você escolheu. A chave fica só neste navegador e vai direto ao provedor, sem passar por nenhum servidor da Rootbox. Quem usa este computador pode lê-la se você marcar "lembrar".</p>
+      <div class="ai-actions"><button class="btn btn-sm primary" id="aiSave">Salvar</button> <button class="btn btn-sm" id="aiTest">Testar</button> <button class="btn btn-sm" id="aiForget">Apagar chave</button> <span id="aiTestMsg"></span></div>
+    </div>
+    <div class="ai-main" id="aiMain">
+      <div class="ai-ctx">
+        <label><input type="checkbox" id="aiCtxFile"> Arquivo aberto</label>
+        <label><input type="checkbox" id="aiCtxSel"> Seleção</label>
+        <label><input type="checkbox" id="aiCtxErr"> Último erro do console</label>
+        <label><input type="checkbox" id="aiCtxTree"> Estrutura do projeto (só os nomes)</label>
+        <small id="aiCtxSize"></small>
+      </div>
+      <div class="ai-quick">
+        <button class="btn btn-sm" data-q="explain">Explicar</button><button class="btn btn-sm" data-q="fix">Corrigir</button><button class="btn btn-sm" data-q="improve">Melhorar</button><button class="btn btn-sm" data-q="gen">Gerar arquivo</button>
+      </div>
+      <textarea id="aiPrompt" spellcheck="false" placeholder="Pergunte ou peça uma mudança... (Ctrl+Enter envia)"></textarea>
+      <div class="ai-actions"><button class="btn btn-sm primary" id="aiSend">Enviar</button><button class="btn btn-sm hidden" id="aiStop">Parar</button><span id="aiStatus"></span></div>
+      <div class="ai-actions hidden" id="aiNewRow"><span>Nome do novo arquivo</span><input type="text" id="aiNewName" placeholder="script.js" autocomplete="off" spellcheck="false"></div>
+      <div class="ai-out" id="aiOut"></div>
+    </div>
+  </div>
+</div>
+<div class="ai-overlay" id="aiDiffOv">
+  <div class="ai-window">
+    <div class="ai-head"><span>Revisar a mudança</span></div>
+    <pre id="aiDiffBody"></pre>
+    <div class="ai-main"><div class="ai-actions"><button class="btn btn-sm primary" id="aiApply">Aplicar</button><button class="btn btn-sm" id="aiDiffCancel">Cancelar</button></div></div>
+  </div>
+</div>
+
 <!-- ═══ AJUDA ═══ -->
 <div class="help-overlay" id="helpOverlay">
   <div class="help-box">
@@ -1335,6 +1402,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   </div>
 </div>
 
+<input type="file" id="pwbInput" accept=".pwb,.zip" class="hidden">
 <input type="file" id="importInput" class="hidden" webkitdirectory multiple>
 <div class="drop-hint" id="dropHint">Solte arquivos ou pastas para importar</div>
 
@@ -1359,6 +1427,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       </button>
     </div>
     <div class="modal-body" id="loadProjectList"></div>
+    <div class="modal-foot" style="display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border)">
+      <button class="btn btn-sm" id="btnPwbImport" title="Importar um arquivo .pwb (backup de projetos)">Importar .pwb</button>
+      <button class="btn btn-sm" id="btnPwbExportAll" title="Baixar todos os projetos salvos em um arquivo .pwb">Exportar tudo (.pwb)</button>
+    </div>
   </div>
 </div>
 
@@ -1393,7 +1465,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       }
     });
   } catch (err){}
-  const I18N_EN = {"Autocompletar": "Autocomplete", "Copiar log (ou só a seleção)": "Copy log (or just the selection)", "log copiado.": "log copied.", "seleção do log copiada.": "log selection copied.", "Buscar arquivo... (digite > para comandos)": "Find file... (type > for commands)", "— bancada de projetos": "— project workbench", "Ctrl+S salva · Ctrl+F busca · Ctrl+H substitui · Ctrl+P abre arquivo · F5 roda · F6 ao vivo · Esc fecha": "Ctrl+S saves · Ctrl+F find · Ctrl+H replace · Ctrl+P open file · F5 run · F6 live · Esc close", "+ pasta / + arquivo": "+ folder / + file", "Atalhos de teclado": "Keyboard shortcuts", "Cancelar": "Cancel", "Carregar modelo...": "Load template...", "Celular · 375×667": "Phone · 375×667", "Celular · 390×844": "Phone · 390×844", "Colar": "Paste", "Colar e rodar": "Paste & run", "Copiar": "Copy", "Criar": "Create", "Código": "Code", "Duplo clique": "Double-click", "Entrada de texto": "Text input", "Espaços: 2": "Spaces: 2", "Estrutura": "Structure", "Fechar": "Close", "Gerar estrutura": "Generate structure", "HTML rápido": "Quick HTML", "Importar": "Import", "Limpar": "Clear", "Montar": "Build", "Notebook · 1280×720": "Laptop · 1280×720", "Projeto:": "Project:", "Projetos salvos": "Saved projects", "Pré-visualização": "Preview", "Restaurar esta versão": "Restore this version", "Rodar": "Run", "Salvar": "Save", "Site estático": "Static site", "Solte arquivos ou pastas para importar": "Drop files or folders to import", "Substituir": "Replace", "Tela cheia": "Full screen", "Todos": "All", "Validar": "Validate", "abre ·": "opens ·", "adicionam itens.": "add items.", "arquivo.js": "file.js", "arquivos": "files", "avisos": "warnings", "busca arquivo ·": "find file ·", "comandos.": "commands.", "compactando...": "zipping...", "confirmar ação": "confirm action", "erros": "errors", "navegam ·": "navigate ·", "nenhuma estrutura carregada": "no structure loaded", "níveis": "levels", "pastas": "folders", "pronto": "ready", "remove ·": "delete ·", "renomeia ·": "rename ·", "renomeia. Lixeira remove. Clique no nome do arquivo para editar conteúdo.": "renames. Trash deletes. Click a file name to edit its content.", "▶ Rodar": "▶ Run", "◧ Ao vivo": "◧ Live", "⟲ Histórico": "⟲ History", "Abrir em nova aba": "Open in new tab", "Abrir pasta do computador e salvar direto nela (Chrome/Edge)": "Open a folder from your computer and save straight to it (Chrome/Edge)", "Anterior (Shift+Enter)": "Previous (Shift+Enter)", "Baixar ZIP": "Download ZIP", "Baixar pasta": "Download folder", "Buscar": "Find", "Buscar arquivo...  (digite > para comandos)": "Find file...  (type > for commands)", "Carregar projeto": "Load project", "Colar da área de transferência e rodar": "Paste from clipboard and run", "Cole aqui a estrutura de pastas...": "Paste the folder structure here...", "Cole aqui o seu HTML (pode ter <style> e <script>) e toque em Rodar.": "Paste your HTML here (it can include <style> and <script>) and tap Run.", "Copiar árvore": "Copy tree", "Criar ou atualizar o mock-api.json (lê a pasta api/ e as chamadas do código)": "Create or update mock-api.json (reads the api/ folder and the calls in your code)", "Diferenciar maiúsculas": "Match case", "Fechar (Esc)": "Close (Esc)", "Girar a tela": "Rotate screen", "HTML rápido: colar e rodar": "Quick HTML: paste and run", "Histórico de versões deste arquivo": "Version history of this file", "Importar pasta do computador": "Import a folder from your computer", "Inspecionar: clique num elemento do preview para ir ao código": "Inspect: click an element in the preview to jump to its code", "Limpar console": "Clear console", "Limpar tudo": "Clear all", "Preview ao vivo ao lado do editor (F6)": "Live preview next to the editor (F6)", "Próxima (Enter / F3)": "Next (Enter / F3)", "Recarregar": "Reload", "Rodar (Ctrl+Enter)": "Run (Ctrl+Enter)", "Rodar (F5)": "Run (F5)", "Rodar HTML (preview)": "Run HTML (preview)", "Tamanho da tela": "Screen size", "Validar estrutura": "Validate structure", "Voltar à página anterior": "Back to the previous page", "alterações não salvas": "unsaved changes", " (Ctrl+S salva nela). Clique para abrir outra.": " (Ctrl+S saves to it). Click to open another.", " arquivo(s) com alterações não salvas. Descartar?": " file(s) with unsaved changes. Discard?", " arquivo(s) gravado(s) em \"": " file(s) written to \"", " arquivo(s) ignorado(s) (binários, maiores que 1 MB ou ilegíveis).": " file(s) skipped (unsupported binaries, larger than 1 MB or unreadable).", " arquivo(s) salvo(s).": " file(s) saved.", " arquivo(s).": " file(s).", " de ": " of ", " erro(s), ": " error(s), ", " ocorrência(s) substituída(s).": " occurrence(s) replaced.", " projeto(s) salvo(s) localmente.": " project(s) saved locally.", "\" contém itens. Remover mesmo assim?": "\" contains items. Delete anyway?", "\" excluído.": "\" deleted.", "\" nesta pasta.": "\" in this folder.", "\" no projeto.": "\" in the project.", "\" title=\"Nova pasta\">": "\" title=\"New folder\">", "\" title=\"Novo arquivo\">": "\" title=\"New file\">", "\". Nada é apagado no disco.": "\". Nothing is deleted on disk.", "\"? Dá para desfazer com Ctrl+Z.": "\"? You can undo with Ctrl+Z.", "# dependências do projeto\n": "# project dependencies\n", "# variáveis de ambiente\n": "# environment variables\n", ". Ctrl+S salva direto no disco. Renomear ou excluir na árvore não altera o disco.": ". Ctrl+S saves straight to disk. Renaming or deleting in the tree does not change the disk.", ". Ele não roda no navegador. Para testar a tela que depende dele, use o botão API no preview e preencha o mock-api.json.": ". It does not run in the browser. To test the screen that depends on it, use the API button in the preview and fill in mock-api.json.", "A pasta \"": "The folder \"", "A área de transferência está vazia.": "The clipboard is empty.", "Abrir arquivo ou pasta": "Open file or folder", "Abrir outro arquivo em aba": "Open another file in a tab", "Abrir pasta do computador (salvar direto no disco)": "Open a folder from your computer (save straight to disk)", "Arrastar pasta": "Drag a folder", "Atalhos de teclado (Ctrl+/)": "Keyboard shortcuts (Ctrl+/)", "Buscar arquivo": "Find file", "Carregando módulo de exportação...": "Loading export module...", "Carregando módulo de parsing...": "Loading parsing module...", "Criar ou atualizar o mock-api.json": "Create or update mock-api.json", "Criar/abrir mock da API (mock-api.json)": "Create/open API mock (mock-api.json)", "Desconectar da pasta do disco": "Disconnect from the disk folder", "Desfazer / refazer a árvore": "Undo / redo the tree", "Editor de arquivo": "File editor", "Este arquivo parece ser código de servidor (Node.js): ": "This file looks like server code (Node.js): ", "Excluir permanentemente o projeto \"": "Permanently delete the project \"", "Fechar (histórico, busca, editor)": "Close (history, find, editor)", "Fechar (mesmo com o foco na página)": "Close (even with focus on the page)", "Gerar estrutura (no campo de texto)": "Generate structure (in the text field)", "HTML rápido (colar e rodar)": "Quick HTML (paste and run)", "Há alterações não salvas em \"": "There are unsaved changes in \"", "Importa para a árvore": "Imports into the tree", "Inspetor: clique num elemento para ir ao código": "Inspector: click an element to jump to its code", "Ir para Importar": "Go to Import", "Ir para Montar": "Go to Build", "Já existe um projeto salvo chamado \"": "Saved project \"", "Nenhum dado será enviado a servidores externos.": "No data is sent to external servers.", "Não consegui ler a área de transferência. Cole aqui manualmente e toque em Rodar.": "Couldn't read the clipboard. Paste here manually and tap Run.", "Paleta de comandos": "Command palette", "Pasta do disco": "Disk folder", "Pasta do disco: ": "Disk folder: ", "Próxima / anterior": "Next / previous", "Rodar JS no console (arquivo selecionado)": "Run JS in the console (selected file)", "Rodar arquivo selecionado (HTML ou JS)": "Run selected file (HTML or JS)", "Salvar (e no disco, se houver pasta aberta)": "Save (and to disk, if a folder is open)", "Substituir o projeto atual pela pasta \"": "Replace the current project with the folder \"", "Trocar de aba": "Switch tab", "Versões do arquivo e diferenças": "File versions and differences", "[api] mock-api.json inválido: ": "[api] invalid mock-api.json: ", "[api] mock-api.json inválido; corrija o JSON antes de atualizar.": "[api] invalid mock-api.json; fix the JSON before updating.", "[css] não achei \"": "[css] couldn't find \"", "[nav] não achei a página \"": "[nav] couldn't find the page \"", "[run] arquivo não encontrado: ": "[run] file not found: ", "\n\nDescrição do projeto.\n\n## Instalação\n\n```bash\nnpm install\n```\n\n## Uso\n\n```bash\nnpm start\n```\n": "\n\nProject description.\n\n## Installation\n\n```bash\nnpm install\n```\n\n## Usage\n\n```bash\nnpm start\n```\n", "a área de transferência está vazia.": "the clipboard is empty.", "abra um projeto primeiro.": "open a project first.", "abrir pasta": "open folder", "abrir pasta do disco precisa do Chrome ou Edge no computador.": "opening a disk folder requires Chrome or Edge on a computer.", "aguardando seleção de pasta...": "waiting for folder selection...", "analisando texto de entrada...": "parsing input text...", "arquivo": "file", "arquivo ": "file ", "arquivo sem extensão: ": "file without extension: ", "ação desfeita.": "action undone.", "ação refeita.": "action redone.", "biblioteca JSZip não carregou.": "the JSZip library did not load.", "compactando projeto em ZIP...": "zipping project...", "conteúdo colado.": "content pasted.", "conteúdo salvo: ": "content saved: ", "desconectado da pasta do disco; o projeto continua só na ferramenta.": "disconnected from the disk folder; the project now lives only in the tool.", "erro ao gerar ZIP: ": "error creating ZIP: ", "erro ao gravar: ": "error writing: ", "erro ao processar entrada: ": "error processing input: ", "erro ao salvar no disco (": "error saving to disk (", "erro em ": "error in ", "este navegador não permite colar automaticamente.": "this browser doesn't allow automatic pasting.", "está na pasta api/": "it is in the api/ folder", "excluir projeto": "delete project", "feche o editor/HTML rápido para importar.": "close the editor/Quick HTML to import.", "gere uma estrutura antes de exportar.": "generate a structure before exporting.", "inspetor ligado: clique num elemento do preview.": "inspector on: click an element in the preview.", "já existe \"": "already exists: \"", "limite de 500 arquivos atingido; o restante foi ignorado.": "500-file limit reached; the rest was skipped.", "mock-api.json já está completo.": "mock-api.json is already complete.", "nada foi importado (arquivos ignorados ou ilegíveis).": "nothing was imported (files skipped or unreadable).", "nada para copiar.": "nothing to copy.", "nada para desfazer.": "nothing to undo.", "nada para refazer.": "nothing to redo.", "nada para rodar: gere uma estrutura primeiro.": "nothing to run: generate a structure first.", "nada para substituir.": "nothing to replace.", "navegador não suporta gravação direta. Use \"Baixar ZIP\".": "browser doesn't support direct writing. Use \"Download ZIP\".", "nenhum arquivo .html encontrado para rodar.": "no .html file found to run.", "nenhum arquivo para importar.": "no files to import.", "nenhuma estrutura para processar.": "no structure to process.", "nenhuma pasta do disco aberta.": "no disk folder is open.", "nenhuma pasta do disco aberta. Use \"Abrir pasta\".": "no disk folder is open. Use \"Open folder\".", "nome com espaços: ": "name with spaces: ", "nome inválido: não use / ou \\.": "invalid name: don't use / or \\.", "nome-da-pasta": "folder-name", "nome-do-arquivo.ext": "file-name.ext", "novo-projeto": "new-project", "não consegui ler a pasta: ": "couldn't read the folder: ", "não consegui ler uma das pastas arrastadas. Use o botão \"Importar pasta\" da barra lateral.": "couldn't read one of the dragged folders. Use the \"Import folder\" button in the sidebar.", "não foi possível colar automaticamente: ": "couldn't paste automatically: ", "não foi possível copiar: ": "couldn't copy: ", "não foi possível interpretar a estrutura.": "couldn't parse the structure.", "não foi possível salvar automaticamente: ": "couldn't autosave: ", "operação cancelada.": "operation cancelled.", "pasta aberta: ": "folder opened: ", "pasta vazia: ": "empty folder: ", "projeto": "project", "projeto \"": "project \"", "projeto já existe": "project already exists", "remover pasta": "delete folder", "rodando: ": "running: ", "salvo no disco: ": "saved to disk: ", "selecione um arquivo .js.": "select a .js file.", "validação concluída: ": "validation finished: ", "validação concluída: nenhum problema encontrado.": "validation finished: no problems found.", "versão restaurada no editor; salve com Ctrl+S para confirmar.": "version restored in the editor; save with Ctrl+S to confirm.", "versão → editor: +": "version → editor: +", "Árvore": "Tree", "árvore copiada para a área de transferência.": "tree copied to the clipboard.", " arquivos). Substituir?": " files) already exists. Replace?", " arquivos.": " files.", " aviso(s).": " warning(s).", " corpo(s) preenchido(s).": " response body(ies) filled in.", " pastas, ": " folders, ", " rota(s) nova(s), ": " new route(s), ", " rota(s).": " route(s).", "\" carregado.": "\" loaded.", "\" criado.": "\" created.", "\" gravado.": "\" saved.", "\". Descartar?": "\". Discard?", ".zip gerado (": ".zip created (", "> sem origem no HTML (criado por JS?).": "> has no source in the HTML (created by JS?).", "adicionado: ": "added: ", "estrutura gerada: ": "structure generated: ", "estrutura limpa.": "structure cleared.", "importado: ": "imported: ", "inspetor desligado.": "inspector off.", "mock-api.json atualizado: ": "mock-api.json updated: ", "mock-api.json criado com ": "mock-api.json created with ", "modelo carregado: ": "template loaded: ", "removido: ": "removed: ", "Carregar": "Load", "Editar": "Edit", "Edite uma estrutura para salvar automaticamente.": "Edit a structure to autosave it.", "Excluir": "Delete", "Fechar aba": "Close tab", "Nova pasta": "New folder", "Novo arquivo": "New file", "Remover": "Delete", "Use a aba": "Use the", "cada Ctrl+S cria uma": "each Ctrl+S creates one", "crie um projeto para começar.": "create a project to get started.", "digite JS e Enter": "type JS and press Enter", "digite Python e Enter": "type Python and press Enter", "nenhum projeto aberto.": "no project open.", "nenhum projeto salvo ainda.": "no saved projects yet.", "nenhum resultado": "no results", "nenhuma diferença em relação ao editor": "no difference from the editor", "para colar uma estrutura ou": "tab to paste a structure, or", "para criar manualmente.": "to create one manually.", "regras CSS do elemento": "CSS rules of the element", "sem versões ainda": "no versions yet", " arquivos · ": " files · ", " pastas · ": " folders · ", "Abre e salva direto no computador": "Opens and saves straight on your computer", "Ambiente pronto.": "Environment ready.", "Arquivos .py": ".py files", "Buscar / substituir": "Find / replace", "Esta ajuda": "This help", "Expandir todas as pastas": "Expand all folders", "Fechar a aba": "Close the tab", "Indentar / desindentar": "Indent / outdent", "Inicializando ambiente...": "Initializing environment...", "Preview ao vivo": "Live preview", "Recolher todas as pastas": "Collapse all folders", "Rodam com Python no navegador": "Run with Python in the browser", "Salvar e fechar a aba": "Save and close the tab", "Salvar todas as abas": "Save all tabs", "Salvar tudo no disco": "Save everything to disk", "Tamanho e ⟳": "Size and ⟳", "nome duplicado em ": "duplicate name in ", "usa module.exports": "uses module.exports", "usa process": "uses process", "Geral": "General", "Outros": "Other", "Ctrl+Enter roda; \"Colar e rodar\" no celular": "Ctrl+Enter runs; \"Paste & run\" on a phone", "usa require()": "uses require()", "usa import/export (módulo)": "uses import/export (module)", "bancada de projetos": "project workbench"};
+  const I18N_EN = {"Assistente de IA": "AI assistant", "Configurar chave e modelo": "Set up key and model", "Provedor": "Provider", "Modelo": "Model", "Endereço da API (opcional)": "API address (optional)", "Chave de API": "API key", "Lembrar a chave neste navegador": "Remember the key in this browser", "O que você marcar para enviar vai para o provedor que você escolheu. A chave fica só neste navegador e vai direto ao provedor, sem passar por nenhum servidor da Rootbox. Quem usa este computador pode lê-la se você marcar \"lembrar\".": "Whatever you tick to send goes to the provider you chose. The key stays only in this browser and goes straight to the provider, never through any Rootbox server. Anyone using this computer can read it if you tick \"remember\".", "Testar": "Test", "Apagar chave": "Delete key", "Arquivo aberto": "Open file", "Seleção": "Selection", "Último erro do console": "Last console error", "Estrutura do projeto (só os nomes)": "Project structure (names only)", "Explicar": "Explain", "Corrigir": "Fix", "Melhorar": "Improve", "Gerar arquivo": "Generate file", "Pergunte ou peça uma mudança... (Ctrl+Enter envia)": "Ask or request a change... (Ctrl+Enter sends)", "Enviar": "Send", "Parar": "Stop", "Nome do novo arquivo": "New file name", "Revisar a mudança": "Review the change", "Aplicar": "Apply", "Assistente de IA (Ctrl+I)": "AI assistant (Ctrl+I)", " caracteres serão enviados": " characters will be sent", "escreva uma pergunta ou escolha uma ação.": "write a question or pick an action.", "configure a chave primeiro.": "set up the key first.", "informe o modelo.": "enter the model.", "enviando...": "sending...", "pronto.": "done.", "interrompido.": "stopped.", "não consegui falar com o provedor (rede, bloqueio de CORS ou endereço errado).": "couldn't reach the provider (network, CORS block or wrong address).", "confira a chave.": "check the key.", "limite de uso do provedor atingido.": "provider usage limit reached.", "modelo ou endereço não encontrado.": "model or address not found.", "configurações salvas.": "settings saved.", "chave apagada.": "key deleted.", "testando...": "testing...", "funcionou: ": "it works: ", "conectou, mas a resposta veio vazia.": "connected, but the reply was empty.", "Explique o que este código faz, de forma curta.": "Explain briefly what this code does.", "Encontre e corrija o problema. Se houver erro no console, use-o como pista.": "Find and fix the problem. If there is a console error, use it as a clue.", "Sugira melhorias de legibilidade e boas práticas, mantendo o comportamento.": "Suggest readability and best-practice improvements, keeping the behavior.", "Crie um arquivo novo para: ": "Create a new file for: ", "copiado.": "copied.", "abra o arquivo no editor e marque \"Arquivo aberto\" ou \"Seleção\" para aplicar.": "open the file in the editor and tick \"Open file\" or \"Selection\" to apply.", "o trecho mudou desde o envio; selecione de novo e peça outra vez.": "the text changed since it was sent; select it again and ask again.", "mudança da IA aplicada no editor; salve com Ctrl+S (Ctrl+Z desfaz).": "AI change applied in the editor; save with Ctrl+S (Ctrl+Z undoes it).", "Importar .pwb": "Import .pwb", "Exportar tudo (.pwb)": "Export all (.pwb)", "Exportar (.pwb)": "Export (.pwb)", "Importar um arquivo .pwb (backup de projetos)": "Import a .pwb file (project backup)", "Baixar todos os projetos salvos em um arquivo .pwb": "Download all saved projects as one .pwb file", "Exportar todos os projetos (.pwb)": "Export all projects (.pwb)", "Exportar projeto atual (.pwb)": "Export current project (.pwb)", "Importar arquivo .pwb": "Import a .pwb file", "arquivo .pwb inválido: ": "invalid .pwb file: ", "arquivo .pwb inválido: manifest.json ausente ou desconhecido.": "invalid .pwb file: manifest.json missing or unknown.", "este .pwb vem de uma versão mais nova do Rootbox; atualize para importar.": "this .pwb comes from a newer Rootbox version; update to import it.", "o arquivo .pwb é grande demais.": "the .pwb file is too large.", "tamanho máximo excedido.": "maximum size exceeded.", " projeto(s) com o mesmo nome já existem. Substituir? (Cancelar mantém os dois.)": " project(s) with the same name already exist. Replace? (Cancel keeps both.)", "importar .pwb": "import .pwb", ".pwb importado: ": ".pwb imported: ", " projeto(s), ": " project(s), ", ".pwb exportado: ": ".pwb exported: ", "nenhum projeto salvo para exportar.": "no saved projects to export.", "erro ao exportar .pwb: ": "error exporting .pwb: ", "IndexedDB indisponível; os projetos ficam só no localStorage.": "IndexedDB unavailable; projects stay in localStorage only.", "Autocompletar": "Autocomplete", "Copiar log (ou só a seleção)": "Copy log (or just the selection)", "log copiado.": "log copied.", "seleção do log copiada.": "log selection copied.", "Buscar arquivo... (digite > para comandos)": "Find file... (type > for commands)", "— bancada de projetos": "— project workbench", "Ctrl+S salva · Ctrl+F busca · Ctrl+H substitui · Ctrl+P abre arquivo · F5 roda · F6 ao vivo · Esc fecha": "Ctrl+S saves · Ctrl+F find · Ctrl+H replace · Ctrl+P open file · F5 run · F6 live · Esc close", "+ pasta / + arquivo": "+ folder / + file", "Atalhos de teclado": "Keyboard shortcuts", "Cancelar": "Cancel", "Carregar modelo...": "Load template...", "Celular · 375×667": "Phone · 375×667", "Celular · 390×844": "Phone · 390×844", "Colar": "Paste", "Colar e rodar": "Paste & run", "Copiar": "Copy", "Criar": "Create", "Código": "Code", "Duplo clique": "Double-click", "Entrada de texto": "Text input", "Espaços: 2": "Spaces: 2", "Estrutura": "Structure", "Fechar": "Close", "Gerar estrutura": "Generate structure", "HTML rápido": "Quick HTML", "Importar": "Import", "Limpar": "Clear", "Montar": "Build", "Notebook · 1280×720": "Laptop · 1280×720", "Projeto:": "Project:", "Projetos salvos": "Saved projects", "Pré-visualização": "Preview", "Restaurar esta versão": "Restore this version", "Rodar": "Run", "Salvar": "Save", "Site estático": "Static site", "Solte arquivos ou pastas para importar": "Drop files or folders to import", "Substituir": "Replace", "Tela cheia": "Full screen", "Todos": "All", "Validar": "Validate", "abre ·": "opens ·", "adicionam itens.": "add items.", "arquivo.js": "file.js", "arquivos": "files", "avisos": "warnings", "busca arquivo ·": "find file ·", "comandos.": "commands.", "compactando...": "zipping...", "confirmar ação": "confirm action", "erros": "errors", "navegam ·": "navigate ·", "nenhuma estrutura carregada": "no structure loaded", "níveis": "levels", "pastas": "folders", "pronto": "ready", "remove ·": "delete ·", "renomeia ·": "rename ·", "renomeia. Lixeira remove. Clique no nome do arquivo para editar conteúdo.": "renames. Trash deletes. Click a file name to edit its content.", "▶ Rodar": "▶ Run", "◧ Ao vivo": "◧ Live", "⟲ Histórico": "⟲ History", "Abrir em nova aba": "Open in new tab", "Abrir pasta do computador e salvar direto nela (Chrome/Edge)": "Open a folder from your computer and save straight to it (Chrome/Edge)", "Anterior (Shift+Enter)": "Previous (Shift+Enter)", "Baixar ZIP": "Download ZIP", "Baixar pasta": "Download folder", "Buscar": "Find", "Buscar arquivo...  (digite > para comandos)": "Find file...  (type > for commands)", "Carregar projeto": "Load project", "Colar da área de transferência e rodar": "Paste from clipboard and run", "Cole aqui a estrutura de pastas...": "Paste the folder structure here...", "Cole aqui o seu HTML (pode ter <style> e <script>) e toque em Rodar.": "Paste your HTML here (it can include <style> and <script>) and tap Run.", "Copiar árvore": "Copy tree", "Criar ou atualizar o mock-api.json (lê a pasta api/ e as chamadas do código)": "Create or update mock-api.json (reads the api/ folder and the calls in your code)", "Diferenciar maiúsculas": "Match case", "Fechar (Esc)": "Close (Esc)", "Girar a tela": "Rotate screen", "HTML rápido: colar e rodar": "Quick HTML: paste and run", "Histórico de versões deste arquivo": "Version history of this file", "Importar pasta do computador": "Import a folder from your computer", "Inspecionar: clique num elemento do preview para ir ao código": "Inspect: click an element in the preview to jump to its code", "Limpar console": "Clear console", "Limpar tudo": "Clear all", "Preview ao vivo ao lado do editor (F6)": "Live preview next to the editor (F6)", "Próxima (Enter / F3)": "Next (Enter / F3)", "Recarregar": "Reload", "Rodar (Ctrl+Enter)": "Run (Ctrl+Enter)", "Rodar (F5)": "Run (F5)", "Rodar HTML (preview)": "Run HTML (preview)", "Tamanho da tela": "Screen size", "Validar estrutura": "Validate structure", "Voltar à página anterior": "Back to the previous page", "alterações não salvas": "unsaved changes", " (Ctrl+S salva nela). Clique para abrir outra.": " (Ctrl+S saves to it). Click to open another.", " arquivo(s) com alterações não salvas. Descartar?": " file(s) with unsaved changes. Discard?", " arquivo(s) gravado(s) em \"": " file(s) written to \"", " arquivo(s) ignorado(s) (binários, maiores que 1 MB ou ilegíveis).": " file(s) skipped (unsupported binaries, larger than 1 MB or unreadable).", " arquivo(s) salvo(s).": " file(s) saved.", " arquivo(s).": " file(s).", " de ": " of ", " erro(s), ": " error(s), ", " ocorrência(s) substituída(s).": " occurrence(s) replaced.", " projeto(s) salvo(s) localmente.": " project(s) saved locally.", "\" contém itens. Remover mesmo assim?": "\" contains items. Delete anyway?", "\" excluído.": "\" deleted.", "\" nesta pasta.": "\" in this folder.", "\" no projeto.": "\" in the project.", "\" title=\"Nova pasta\">": "\" title=\"New folder\">", "\" title=\"Novo arquivo\">": "\" title=\"New file\">", "\". Nada é apagado no disco.": "\". Nothing is deleted on disk.", "\"? Dá para desfazer com Ctrl+Z.": "\"? You can undo with Ctrl+Z.", "# dependências do projeto\n": "# project dependencies\n", "# variáveis de ambiente\n": "# environment variables\n", ". Ctrl+S salva direto no disco. Renomear ou excluir na árvore não altera o disco.": ". Ctrl+S saves straight to disk. Renaming or deleting in the tree does not change the disk.", ". Ele não roda no navegador. Para testar a tela que depende dele, use o botão API no preview e preencha o mock-api.json.": ". It does not run in the browser. To test the screen that depends on it, use the API button in the preview and fill in mock-api.json.", "A pasta \"": "The folder \"", "A área de transferência está vazia.": "The clipboard is empty.", "Abrir arquivo ou pasta": "Open file or folder", "Abrir outro arquivo em aba": "Open another file in a tab", "Abrir pasta do computador (salvar direto no disco)": "Open a folder from your computer (save straight to disk)", "Arrastar pasta": "Drag a folder", "Atalhos de teclado (Ctrl+/)": "Keyboard shortcuts (Ctrl+/)", "Buscar arquivo": "Find file", "Carregando módulo de exportação...": "Loading export module...", "Carregando módulo de parsing...": "Loading parsing module...", "Criar ou atualizar o mock-api.json": "Create or update mock-api.json", "Criar/abrir mock da API (mock-api.json)": "Create/open API mock (mock-api.json)", "Desconectar da pasta do disco": "Disconnect from the disk folder", "Desfazer / refazer a árvore": "Undo / redo the tree", "Editor de arquivo": "File editor", "Este arquivo parece ser código de servidor (Node.js): ": "This file looks like server code (Node.js): ", "Excluir permanentemente o projeto \"": "Permanently delete the project \"", "Fechar (histórico, busca, editor)": "Close (history, find, editor)", "Fechar (mesmo com o foco na página)": "Close (even with focus on the page)", "Gerar estrutura (no campo de texto)": "Generate structure (in the text field)", "HTML rápido (colar e rodar)": "Quick HTML (paste and run)", "Há alterações não salvas em \"": "There are unsaved changes in \"", "Importa para a árvore": "Imports into the tree", "Inspetor: clique num elemento para ir ao código": "Inspector: click an element to jump to its code", "Ir para Importar": "Go to Import", "Ir para Montar": "Go to Build", "Já existe um projeto salvo chamado \"": "Saved project \"", "Nenhum dado será enviado a servidores externos.": "No data is sent to external servers.", "Não consegui ler a área de transferência. Cole aqui manualmente e toque em Rodar.": "Couldn't read the clipboard. Paste here manually and tap Run.", "Paleta de comandos": "Command palette", "Pasta do disco": "Disk folder", "Pasta do disco: ": "Disk folder: ", "Próxima / anterior": "Next / previous", "Rodar JS no console (arquivo selecionado)": "Run JS in the console (selected file)", "Rodar arquivo selecionado (HTML ou JS)": "Run selected file (HTML or JS)", "Salvar (e no disco, se houver pasta aberta)": "Save (and to disk, if a folder is open)", "Substituir o projeto atual pela pasta \"": "Replace the current project with the folder \"", "Trocar de aba": "Switch tab", "Versões do arquivo e diferenças": "File versions and differences", "[api] mock-api.json inválido: ": "[api] invalid mock-api.json: ", "[api] mock-api.json inválido; corrija o JSON antes de atualizar.": "[api] invalid mock-api.json; fix the JSON before updating.", "[css] não achei \"": "[css] couldn't find \"", "[nav] não achei a página \"": "[nav] couldn't find the page \"", "[run] arquivo não encontrado: ": "[run] file not found: ", "\n\nDescrição do projeto.\n\n## Instalação\n\n```bash\nnpm install\n```\n\n## Uso\n\n```bash\nnpm start\n```\n": "\n\nProject description.\n\n## Installation\n\n```bash\nnpm install\n```\n\n## Usage\n\n```bash\nnpm start\n```\n", "a área de transferência está vazia.": "the clipboard is empty.", "abra um projeto primeiro.": "open a project first.", "abrir pasta": "open folder", "abrir pasta do disco precisa do Chrome ou Edge no computador.": "opening a disk folder requires Chrome or Edge on a computer.", "aguardando seleção de pasta...": "waiting for folder selection...", "analisando texto de entrada...": "parsing input text...", "arquivo": "file", "arquivo ": "file ", "arquivo sem extensão: ": "file without extension: ", "ação desfeita.": "action undone.", "ação refeita.": "action redone.", "biblioteca JSZip não carregou.": "the JSZip library did not load.", "compactando projeto em ZIP...": "zipping project...", "conteúdo colado.": "content pasted.", "conteúdo salvo: ": "content saved: ", "desconectado da pasta do disco; o projeto continua só na ferramenta.": "disconnected from the disk folder; the project now lives only in the tool.", "erro ao gerar ZIP: ": "error creating ZIP: ", "erro ao gravar: ": "error writing: ", "erro ao processar entrada: ": "error processing input: ", "erro ao salvar no disco (": "error saving to disk (", "erro em ": "error in ", "este navegador não permite colar automaticamente.": "this browser doesn't allow automatic pasting.", "está na pasta api/": "it is in the api/ folder", "excluir projeto": "delete project", "feche o editor/HTML rápido para importar.": "close the editor/Quick HTML to import.", "gere uma estrutura antes de exportar.": "generate a structure before exporting.", "inspetor ligado: clique num elemento do preview.": "inspector on: click an element in the preview.", "já existe \"": "already exists: \"", "limite de 500 arquivos atingido; o restante foi ignorado.": "500-file limit reached; the rest was skipped.", "mock-api.json já está completo.": "mock-api.json is already complete.", "nada foi importado (arquivos ignorados ou ilegíveis).": "nothing was imported (files skipped or unreadable).", "nada para copiar.": "nothing to copy.", "nada para desfazer.": "nothing to undo.", "nada para refazer.": "nothing to redo.", "nada para rodar: gere uma estrutura primeiro.": "nothing to run: generate a structure first.", "nada para substituir.": "nothing to replace.", "navegador não suporta gravação direta. Use \"Baixar ZIP\".": "browser doesn't support direct writing. Use \"Download ZIP\".", "nenhum arquivo .html encontrado para rodar.": "no .html file found to run.", "nenhum arquivo para importar.": "no files to import.", "nenhuma estrutura para processar.": "no structure to process.", "nenhuma pasta do disco aberta.": "no disk folder is open.", "nenhuma pasta do disco aberta. Use \"Abrir pasta\".": "no disk folder is open. Use \"Open folder\".", "nome com espaços: ": "name with spaces: ", "nome inválido: não use / ou \\.": "invalid name: don't use / or \\.", "nome-da-pasta": "folder-name", "nome-do-arquivo.ext": "file-name.ext", "novo-projeto": "new-project", "não consegui ler a pasta: ": "couldn't read the folder: ", "não consegui ler uma das pastas arrastadas. Use o botão \"Importar pasta\" da barra lateral.": "couldn't read one of the dragged folders. Use the \"Import folder\" button in the sidebar.", "não foi possível colar automaticamente: ": "couldn't paste automatically: ", "não foi possível copiar: ": "couldn't copy: ", "não foi possível interpretar a estrutura.": "couldn't parse the structure.", "não foi possível salvar automaticamente: ": "couldn't autosave: ", "operação cancelada.": "operation cancelled.", "pasta aberta: ": "folder opened: ", "pasta vazia: ": "empty folder: ", "projeto": "project", "projeto \"": "project \"", "projeto já existe": "project already exists", "remover pasta": "delete folder", "rodando: ": "running: ", "salvo no disco: ": "saved to disk: ", "selecione um arquivo .js.": "select a .js file.", "validação concluída: ": "validation finished: ", "validação concluída: nenhum problema encontrado.": "validation finished: no problems found.", "versão restaurada no editor; salve com Ctrl+S para confirmar.": "version restored in the editor; save with Ctrl+S to confirm.", "versão → editor: +": "version → editor: +", "Árvore": "Tree", "árvore copiada para a área de transferência.": "tree copied to the clipboard.", " arquivos). Substituir?": " files) already exists. Replace?", " arquivos.": " files.", " aviso(s).": " warning(s).", " corpo(s) preenchido(s).": " response body(ies) filled in.", " pastas, ": " folders, ", " rota(s) nova(s), ": " new route(s), ", " rota(s).": " route(s).", "\" carregado.": "\" loaded.", "\" criado.": "\" created.", "\" gravado.": "\" saved.", "\". Descartar?": "\". Discard?", ".zip gerado (": ".zip created (", "> sem origem no HTML (criado por JS?).": "> has no source in the HTML (created by JS?).", "adicionado: ": "added: ", "estrutura gerada: ": "structure generated: ", "estrutura limpa.": "structure cleared.", "importado: ": "imported: ", "inspetor desligado.": "inspector off.", "mock-api.json atualizado: ": "mock-api.json updated: ", "mock-api.json criado com ": "mock-api.json created with ", "modelo carregado: ": "template loaded: ", "removido: ": "removed: ", "Carregar": "Load", "Editar": "Edit", "Edite uma estrutura para salvar automaticamente.": "Edit a structure to autosave it.", "Excluir": "Delete", "Fechar aba": "Close tab", "Nova pasta": "New folder", "Novo arquivo": "New file", "Remover": "Delete", "Use a aba": "Use the", "cada Ctrl+S cria uma": "each Ctrl+S creates one", "crie um projeto para começar.": "create a project to get started.", "digite JS e Enter": "type JS and press Enter", "digite Python e Enter": "type Python and press Enter", "nenhum projeto aberto.": "no project open.", "nenhum projeto salvo ainda.": "no saved projects yet.", "nenhum resultado": "no results", "nenhuma diferença em relação ao editor": "no difference from the editor", "para colar uma estrutura ou": "tab to paste a structure, or", "para criar manualmente.": "to create one manually.", "regras CSS do elemento": "CSS rules of the element", "sem versões ainda": "no versions yet", " arquivos · ": " files · ", " pastas · ": " folders · ", "Abre e salva direto no computador": "Opens and saves straight on your computer", "Ambiente pronto.": "Environment ready.", "Arquivos .py": ".py files", "Buscar / substituir": "Find / replace", "Esta ajuda": "This help", "Expandir todas as pastas": "Expand all folders", "Fechar a aba": "Close the tab", "Indentar / desindentar": "Indent / outdent", "Inicializando ambiente...": "Initializing environment...", "Preview ao vivo": "Live preview", "Recolher todas as pastas": "Collapse all folders", "Rodam com Python no navegador": "Run with Python in the browser", "Salvar e fechar a aba": "Save and close the tab", "Salvar todas as abas": "Save all tabs", "Salvar tudo no disco": "Save everything to disk", "Tamanho e ⟳": "Size and ⟳", "nome duplicado em ": "duplicate name in ", "usa module.exports": "uses module.exports", "usa process": "uses process", "Geral": "General", "Outros": "Other", "Ctrl+Enter roda; \"Colar e rodar\" no celular": "Ctrl+Enter runs; \"Paste & run\" on a phone", "usa require()": "uses require()", "usa import/export (módulo)": "uses import/export (module)", "bancada de projetos": "project workbench"};
   const INJ_EN = [["sem mock para ", "no mock for "], [" (clique em API para criar o mock-api.json)", " (click API to create mock-api.json)"], ["[api] erro no mock: ", "[api] mock error: "], ["Promise rejeitada: ", "Promise rejected: "], ["não consegui carregar o Python (Pyodide). Ele precisa de internet na primeira vez.", "couldn't load Python (Pyodide). It needs internet the first time."], ["carregando o Python (Pyodide)... na primeira vez são uns 10 MB", "loading Python (Pyodide)... about 10 MB the first time"], [" pronto.", " ready."]];
   let LANG = 'en';
   try {
@@ -2495,21 +2567,49 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function genProjectId(){
     return 'p_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
   }
+  let projCache = null;
+  function cloneDeep(o){ return typeof structuredClone === 'function' ? structuredClone(o) : JSON.parse(JSON.stringify(o)); }
   function loadAllProjects(){
+    if (projCache) return projCache;
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       return raw ? JSON.parse(raw) : {};
     } catch (err) { return {}; }
   }
-  function saveAllProjects(all){
+  function saveAllProjects(all, ids){
+    if (!projCache){
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(all)); return true; }
+      catch (err){ log(T('não foi possível salvar automaticamente: ') + err.message, 'warning'); return false; }
+    }
+    projCache = all;
+    (ids || Object.keys(all)).forEach(id => {
+      if (all[id]) idbPutS('projects', id, all[id]).then(done => { if (!done) log(T('não foi possível salvar automaticamente: ') + 'IndexedDB', 'warning'); });
+    });
+    return true;
+  }
+  async function projInit(){
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
-      return true;
+      const all = {};
+      (await idbAllS('projects')).forEach(r => { all[r.k] = r.v; });
+      let legacy = null;
+      try { const raw = localStorage.getItem(STORAGE_KEY); legacy = raw ? JSON.parse(raw) : null; } catch (err){}
+      if (legacy){
+        let okAll = true;
+        for (const id of Object.keys(legacy)){
+          if (!all[id] || (legacy[id].updatedAt || 0) > (all[id].updatedAt || 0)){
+            all[id] = legacy[id];
+            okAll = (await idbPutS('projects', id, legacy[id])) && okAll;
+          }
+        }
+        if (okAll) { try { localStorage.removeItem(STORAGE_KEY); } catch (err){} }
+      }
+      projCache = all;
     } catch (err){
-      log(T('não foi possível salvar automaticamente: ') + err.message, 'warning');
-      return false;
+      projCache = null;
+      log(T('IndexedDB indisponível; os projetos ficam só no localStorage.'), 'warning');
     }
   }
+  const projReadyP = projInit();
   function autoSave(){
     if (!tree) return;
     const all = loadAllProjects();
@@ -2520,10 +2620,10 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     all[currentProjectId] = {
       id: currentProjectId,
       name: tree.name,
-      tree: tree,
+      tree: cloneDeep(tree),
       updatedAt: Date.now()
     };
-    saveAllProjects(all);
+    saveAllProjects(all, [currentProjectId]);
   }
   function regenerateIds(node){
     node.id = uid();
@@ -2552,6 +2652,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         '</div>' +
         '<div class="pc-actions">' +
           '<button class="btn btn-sm" data-load="' + p.id + '">Carregar</button>' +
+          '<button class="btn btn-sm" data-export="' + p.id + '" title="Exportar (.pwb)">.pwb</button>' +
           '<button class="btn btn-sm danger" data-delete="' + p.id + '" title="Excluir">' + ICON_TRASH + '</button>' +
         '</div>' +
       '</div>';
@@ -2593,7 +2694,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (!ok) return;
     delete all[id];
     collectAids(proj.tree).forEach(a => { delete ASSETS[a]; idbDel(a); });
-    saveAllProjects(all);
+    saveAllProjects(all, []);
+    if (projCache) idbDelS('projects', id);
     if (currentProjectId === id) currentProjectId = null;
     renderProjectList();
     log(T('projeto "') + proj.name + T('" excluído.'), 'warning');
@@ -2607,6 +2709,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   document.getElementById('loadProjectList').addEventListener('click', e => {
     const loadEl = e.target.closest('[data-load]');
     if (loadEl){ loadProjectById(loadEl.getAttribute('data-load')); return; }
+    const exEl = e.target.closest('[data-export]');
+    if (exEl){ exportPwbOne(exEl.getAttribute('data-export')); return; }
     const delEl = e.target.closest('[data-delete]');
     if (delEl){ deleteProjectById(delEl.getAttribute('data-delete')); }
   });
@@ -2803,6 +2907,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (e.key === 'Escape'){
       if (document.getElementById('confirmOverlay').classList.contains('open')) resolveConfirm(false);
       else if (palOpen()) closePalette();
+      else if (aiDiffIsOpen()) aiEl('aiDiffOv').classList.remove('open');
+      else if (aiIsOpen()) aiClosePanel();
       else if (assetOpen()) closeAsset();
       else if (helpIsOpen()) closeHelp();
       else if (quickIsOpen()) quickClose();
@@ -3627,7 +3733,7 @@ await py.runPythonAsync(window.__PY_CODE);
   const SHORTCUTS = [
     ['Geral', [['Ctrl+P', T('Buscar arquivo')], ['F1', T('Paleta de comandos')], ['Ctrl+/', T('Esta ajuda')], ['Ctrl+Z / Ctrl+Y', T('Desfazer / refazer a árvore')], ['Ctrl+Enter', T('Gerar estrutura (no campo de texto)')]]],
     [T('Árvore'), [['↑ ↓', 'Navegar'], ['Enter', T('Abrir arquivo ou pasta')], ['F2', 'Renomear'], ['Del', T('Remover')], [T('Duplo clique'), 'Renomear']]],
-    [T('Editor de arquivo'), [['Ctrl+S', T('Salvar (e no disco, se houver pasta aberta)')], ['Ctrl+Shift+S', T('Salvar todas as abas')], ['Ctrl+Enter', T('Salvar e fechar a aba')], ['Ctrl+F / Ctrl+H', T('Buscar / substituir')], ['Ctrl+Space', T('Autocompletar')], ['F3 / Shift+F3', T('Próxima / anterior')], ['Tab / Shift+Tab', T('Indentar / desindentar')], ['Alt+← →', T('Trocar de aba')], ['Alt+W', T('Fechar a aba')], ['Ctrl+P', T('Abrir outro arquivo em aba')], ['F5', 'Rodar'], ['F6', T('Preview ao vivo')], [T('⟲ Histórico'), T('Versões do arquivo e diferenças')], ['Esc', T('Fechar (histórico, busca, editor)')]]],
+    [T('Editor de arquivo'), [['Ctrl+S', T('Salvar (e no disco, se houver pasta aberta)')], ['Ctrl+Shift+S', T('Salvar todas as abas')], ['Ctrl+Enter', T('Salvar e fechar a aba')], ['Ctrl+F / Ctrl+H', T('Buscar / substituir')], ['Ctrl+I', T('Assistente de IA')], ['Ctrl+Space', T('Autocompletar')], ['F3 / Shift+F3', T('Próxima / anterior')], ['Tab / Shift+Tab', T('Indentar / desindentar')], ['Alt+← →', T('Trocar de aba')], ['Alt+W', T('Fechar a aba')], ['Ctrl+P', T('Abrir outro arquivo em aba')], ['F5', 'Rodar'], ['F6', T('Preview ao vivo')], [T('⟲ Histórico'), T('Versões do arquivo e diferenças')], ['Esc', T('Fechar (histórico, busca, editor)')]]],
     ['Preview', [['Esc', T('Fechar (mesmo com o foco na página)')], ['⌖', T('Inspetor: clique num elemento para ir ao código')], ['API', T('Criar ou atualizar o mock-api.json')], [T('Tamanho e ⟳'), 'Celular, tablet, notebook; girar a tela']]],
     ['Outros', [[T('HTML rápido'), 'Ctrl+Enter roda; "Colar e rodar" no celular'], [T('Arquivos .py'), T('Rodam com Python no navegador')], [T('Arrastar pasta'), T('Importa para a árvore')], [T('Pasta do disco'), T('Abre e salva direto no computador')]]]
   ];
@@ -3666,7 +3772,43 @@ await py.runPythonAsync(window.__PY_CODE);
     return new Blob([arr], { type: mime });
   }
   function assetUrl(n){ return n && n.bin ? (ASSETS[n.aid] || null) : null; }
-  function idb(){ return new Promise((res, rej) => { const rq = indexedDB.open('rootbox', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('assets'); rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); }); }
+  function idb(){
+    return new Promise((res, rej) => {
+      const rq = indexedDB.open('rootbox', 2);
+      rq.onupgradeneeded = () => {
+        const db = rq.result;
+        if (!db.objectStoreNames.contains('assets')) db.createObjectStore('assets');
+        if (!db.objectStoreNames.contains('projects')) db.createObjectStore('projects');
+      };
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => rej(rq.error);
+    });
+  }
+  async function idbPutS(store, k, v){
+    try {
+      const db = await idb();
+      await new Promise((res, rej) => { const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
+      db.close();
+      return true;
+    } catch (err){ return false; }
+  }
+  async function idbDelS(store, k){
+    try {
+      const db = await idb();
+      await new Promise(res => { const tx = db.transaction(store, 'readwrite'); tx.objectStore(store).delete(k); tx.oncomplete = res; tx.onerror = res; tx.onabort = res; });
+      db.close();
+    } catch (err){}
+  }
+  async function idbAllS(store){
+    const db = await idb();
+    const out = await new Promise((res, rej) => {
+      const arr = [], rq = db.transaction(store).objectStore(store).openCursor();
+      rq.onsuccess = () => { const c = rq.result; if (c){ arr.push({ k: c.key, v: c.value }); c.continue(); } else res(arr); };
+      rq.onerror = () => rej(rq.error);
+    });
+    db.close();
+    return out;
+  }
   async function idbPut(k, v){ try { const db = await idb(); await new Promise((res, rej) => { const tx = db.transaction('assets', 'readwrite'); tx.objectStore('assets').put(v, k); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); db.close(); } catch (err){} }
   async function idbGet(k){ try { const db = await idb(); const v = await new Promise((res, rej) => { const rq = db.transaction('assets').objectStore('assets').get(k); rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); }); db.close(); return v; } catch (err){ return null; } }
   async function idbDel(k){ try { const db = await idb(); await new Promise(res => { const tx = db.transaction('assets', 'readwrite'); tx.objectStore('assets').delete(k); tx.oncomplete = res; tx.onerror = res; }); db.close(); } catch (err){} }
@@ -4025,6 +4167,430 @@ await py.runPythonAsync(window.__PY_CODE);
   });
 
   /* ═══════════════════════════════════════════════════════
+     ARQUIVO .PWB (backup e transporte de projetos)
+  ═══════════════════════════════════════════════════════ */
+  const PWB_FORMAT = 'rootbox-pwb', PWB_VERSION = 1, PWB_MAX_BYTES = 300 * 1024 * 1024, PWB_MAX_ENTRIES = 30000;
+  function pwbDownload(blob, name){
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  function pwbSlug(s){ return String(s || 'projeto').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'projeto'; }
+  function pwbStrip(node){
+    const n = { id: node.id, name: node.name, type: node.type };
+    if (node.type === 'folder'){ n.children = (node.children || []).map(pwbStrip); if (node.collapsed) n.collapsed = true; }
+    else if (node.bin){ n.bin = true; n.mime = node.mime; n.size = node.size; }
+    return n;
+  }
+  async function pwbBuild(projects){
+    if (typeof JSZip === 'undefined') throw new Error(T('a biblioteca JSZip não carregou.'));
+    const zip = new JSZip();
+    const man = { format: PWB_FORMAT, version: PWB_VERSION, app: 'Rootbox 3.0.0', created: new Date().toISOString(), projects: [] };
+    let i = 0;
+    for (const pr of projects){
+      i++;
+      const dir = 'projects/' + i + '/';
+      man.projects.push({ dir: String(i), name: pr.name, updatedAt: pr.updatedAt || Date.now() });
+      zip.file(dir + 'tree.json', JSON.stringify(pwbStrip(pr.tree)));
+      const walk = async (n, path) => {
+        for (const c of (n.children || [])){
+          const p = path + c.name;
+          if (c.type === 'folder'){ await walk(c, p + '/'); continue; }
+          if (c.bin){
+            const u = ASSETS[c.aid] || await idbGet(c.aid);
+            if (u){ ASSETS[c.aid] = u; zip.file(dir + 'files/' + p, u.slice(u.indexOf(',') + 1), { base64: true }); }
+          } else zip.file(dir + 'files/' + p, c.content || '');
+        }
+      };
+      await walk(pr.tree, '');
+    }
+    zip.file('manifest.json', JSON.stringify(man, null, 2));
+    return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+  }
+  async function exportPwbList(list, fname){
+    if (!list.length){ log(T('nenhum projeto salvo para exportar.'), 'warning'); return; }
+    try {
+      log(T('compactando projeto em ZIP...'), 'info');
+      const blob = await pwbBuild(list);
+      pwbDownload(blob, fname);
+      log(T('.pwb exportado: ') + fname + ' (' + (blob.size / 1048576).toFixed(2) + ' MB)', 'success');
+    } catch (err){ log(T('erro ao exportar .pwb: ') + err.message, 'error'); }
+  }
+  function exportPwbAll(){
+    if (tree) autoSave();
+    exportPwbList(Object.values(loadAllProjects()), 'rootbox-backup-' + new Date().toISOString().slice(0, 10) + '.pwb');
+  }
+  function exportPwbOne(id){
+    if (tree && id === currentProjectId) autoSave();
+    const p = loadAllProjects()[id];
+    if (p) exportPwbList([p], pwbSlug(p.name) + '.pwb');
+  }
+  function exportPwbCurrent(){
+    if (!tree){ log(T('abra um projeto primeiro.'), 'warning'); return; }
+    autoSave();
+    exportPwbOne(currentProjectId);
+  }
+  async function pwbImport(file){
+    try {
+      if (typeof JSZip === 'undefined') throw new Error(T('a biblioteca JSZip não carregou.'));
+      let zip;
+      try { zip = await JSZip.loadAsync(file); } catch (err){ log(T('arquivo .pwb inválido: ') + err.message, 'error'); return; }
+      if (Object.keys(zip.files).length > PWB_MAX_ENTRIES){ log(T('o arquivo .pwb é grande demais.'), 'error'); return; }
+      let total = 0;
+      const read = async (path, as) => {
+        const f = zip.file(path);
+        if (!f) return null;
+        const sz = f._data && f._data.uncompressedSize;
+        if (sz && total + sz > PWB_MAX_BYTES) throw new Error(T('tamanho máximo excedido.'));
+        const v = await f.async(as);
+        total += sz || v.length;
+        if (total > PWB_MAX_BYTES) throw new Error(T('tamanho máximo excedido.'));
+        return v;
+      };
+      let man = null;
+      const ms = await read('manifest.json', 'string');
+      try { man = ms ? JSON.parse(ms) : null; } catch (err){ man = null; }
+      if (!man || man.format !== PWB_FORMAT || !Array.isArray(man.projects)){ log(T('arquivo .pwb inválido: manifest.json ausente ou desconhecido.'), 'error'); return; }
+      if (man.version > PWB_VERSION){ log(T('este .pwb vem de uma versão mais nova do Rootbox; atualize para importar.'), 'error'); return; }
+      const dups = man.projects.filter(mp => Object.values(loadAllProjects()).some(p => p.name === mp.name));
+      let replace = false;
+      if (dups.length) replace = await customConfirm(dups.length + T(' projeto(s) com o mesmo nome já existem. Substituir? (Cancelar mantém os dois.)'), T('importar .pwb'));
+      let nProj = 0, nFiles = 0, lastId = null;
+      for (const mp of man.projects){
+        const dir = String(mp.dir || '').replace(/[^\w-]/g, '');
+        const tj = await read('projects/' + dir + '/tree.json', 'string');
+        if (!tj) continue;
+        let t = null;
+        try { t = JSON.parse(tj); } catch (err){ t = null; }
+        if (!t || t.type !== 'folder' || !Array.isArray(t.children)){ log(T('arquivo .pwb inválido: ') + String(mp.name), 'warning'); continue; }
+        const fill = async (node, path) => {
+          for (const c of (node.children || [])){
+            const orig = String(c.name), p = path + orig;
+            c.name = orig.replace(/[\\/]/g, '_');
+            if (!c.name || c.name === '.' || c.name === '..') c.name = '_';
+            if (c.type === 'folder'){ c.children = Array.isArray(c.children) ? c.children : []; await fill(c, p + '/'); continue; }
+            c.type = 'file';
+            const fp = 'projects/' + dir + '/files/' + p;
+            if (c.bin){
+              const b64 = await read(fp, 'base64');
+              if (b64){
+                const aid = newAid(), du = 'data:' + (c.mime || mimeOf(orig)) + ';base64,' + b64;
+                ASSETS[aid] = du;
+                idbPut(aid, du);
+                c.aid = aid;
+              } else c.aid = null;
+              c.content = '';
+            } else c.content = (await read(fp, 'string')) || '';
+            nFiles++;
+          }
+        };
+        await fill(t, '');
+        regenerateIds(t);
+        let name = String(mp.name || t.name || T('projeto')).slice(0, 80);
+        let id = genProjectId();
+        const clash = Object.values(loadAllProjects()).find(p => p.name === name);
+        if (clash){
+          if (replace){ id = clash.id; collectAids(clash.tree).forEach(a => idbDel(a)); }
+          else { let k = 2; while (Object.values(loadAllProjects()).some(p => p.name === name + ' (' + k + ')')) k++; name = name + ' (' + k + ')'; }
+        }
+        t.name = name;
+        const all = loadAllProjects();
+        all[id] = { id: id, name: name, tree: t, updatedAt: Date.now() };
+        saveAllProjects(all, [id]);
+        nProj++; lastId = id;
+      }
+      renderProjectList();
+      if (!nProj){ log(T('nada foi importado (arquivos ignorados ou ilegíveis).'), 'warning'); return; }
+      log(T('.pwb importado: ') + nProj + T(' projeto(s), ') + nFiles + T(' arquivo(s).'), 'success');
+      if (nProj === 1) loadProjectById(lastId);
+    } catch (err){ log(T('erro ao importar: ') + err.message, 'error'); }
+  }
+  document.getElementById('btnPwbImport').addEventListener('click', () => document.getElementById('pwbInput').click());
+  document.getElementById('pwbInput').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (f) await pwbImport(f);
+  });
+  document.getElementById('btnPwbExportAll').addEventListener('click', exportPwbAll);
+
+  /* ═══════════════════════════════════════════════════════
+     ASSISTENTE DE IA (cada pessoa usa a própria chave de API)
+  ═══════════════════════════════════════════════════════ */
+  const AI_DEF = { anthropic: { model: 'claude-sonnet-5-5', base: 'https://api.anthropic.com' }, openai: { model: 'gpt-4o-mini', base: 'https://api.openai.com/v1' } };
+  let aiKeyMem = '', aiAbort = null, aiLastErr = '', aiCtx = null, aiSel = null, aiText = '', aiPending = null, aiRaf = 0, aiBusy = false;
+  const aiOrigLog = log;
+  log = function(msg, type){ if (type === 'error') aiLastErr = String(msg).slice(0, 4000); return aiOrigLog.apply(this, arguments); };
+  const aiEl = id => document.getElementById(id);
+  const aiLocal = b => /^https?:\/\/(localhost|127\.)/.test(b || '');
+  function aiIsOpen(){ return aiEl('aiOverlay').classList.contains('open'); }
+  function aiDiffIsOpen(){ return aiEl('aiDiffOv').classList.contains('open'); }
+  function aiStatus(s){ aiEl('aiStatus').textContent = s || ''; }
+  function aiConfig(){
+    let c = {};
+    try { c = JSON.parse(localStorage.getItem('rootbox_ai') || '{}') || {}; } catch (err){ c = {}; }
+    c.provider = c.provider === 'openai' ? 'openai' : 'anthropic';
+    c.model = c.model || AI_DEF[c.provider].model;
+    c.base = c.base || '';
+    let key = aiKeyMem;
+    if (!key && c.remember){ try { key = localStorage.getItem('rootbox_ai_key') || ''; } catch (err){} }
+    c.key = key;
+    return c;
+  }
+  function aiFillSettings(){
+    const c = aiConfig();
+    aiEl('aiProv').value = c.provider;
+    aiEl('aiModel').value = c.model;
+    aiEl('aiBase').value = c.base;
+    aiEl('aiBase').placeholder = AI_DEF[c.provider].base;
+    aiEl('aiKey').value = c.key;
+    aiEl('aiRemember').checked = !!c.remember;
+  }
+  function aiSaveSettings(){
+    const prov = aiEl('aiProv').value, model = aiEl('aiModel').value.trim(), base = aiEl('aiBase').value.trim(), key = aiEl('aiKey').value.trim(), rem = aiEl('aiRemember').checked;
+    try {
+      localStorage.setItem('rootbox_ai', JSON.stringify({ provider: prov, model: model, base: base, remember: rem }));
+      if (rem && key) localStorage.setItem('rootbox_ai_key', key); else localStorage.removeItem('rootbox_ai_key');
+    } catch (err){}
+    aiKeyMem = key;
+  }
+  function aiShowSettings(on){
+    aiEl('aiSettings').classList.toggle('hidden', !on);
+    aiEl('aiMain').classList.toggle('hidden', on);
+    if (on) aiFillSettings();
+  }
+  function aiClip(s, n){ return s.length > n ? s.slice(0, n) + '\n… [truncado]' : s; }
+  function aiBuildContext(){
+    const parts = [], meta = { id: null, usedSel: false, usedFile: false, selStart: 0, selEnd: 0, selText: '' };
+    const node = aiSel && findNode(aiSel.id);
+    if (aiEl('aiCtxFile').checked && node){
+      parts.push('<arquivo nome="' + node.name + '">\n' + aiClip(feText(node.id) !== null ? feText(node.id) : (node.content || ''), 60000) + '\n</arquivo>');
+      meta.id = node.id; meta.usedFile = true;
+    }
+    if (aiEl('aiCtxSel').checked && node && aiSel.text){
+      parts.push('<selecao>\n' + aiClip(aiSel.text, 20000) + '\n</selecao>');
+      meta.id = node.id; meta.usedSel = true; meta.selStart = aiSel.start; meta.selEnd = aiSel.end; meta.selText = aiSel.text;
+    }
+    if (aiEl('aiCtxErr').checked && aiLastErr) parts.push('<erro_console>\n' + aiClip(aiLastErr, 4000) + '\n</erro_console>');
+    if (aiEl('aiCtxTree').checked && tree) parts.push('<estrutura>\n' + aiClip(renderAsciiText(tree), 4000) + '\n</estrutura>');
+    return { text: parts.join('\n\n'), meta: meta };
+  }
+  function aiUpdateSize(){ aiEl('aiCtxSize').textContent = '~' + aiBuildContext().text.length + T(' caracteres serão enviados'); }
+  function aiSystem(){
+    return 'You are a programming assistant built into Rootbox, a browser-based project workbench. Reply in ' + (LANG === 'pt' ? 'Brazilian Portuguese' : 'English') +
+      '. Be concise. When you propose code that should replace the provided selection or file, return it in ONE fenced code block with the full replacement (not a diff). ' +
+      'The user message may include <arquivo>, <selecao>, <erro_console> and <estrutura> sections with the project context.';
+  }
+  async function aiRequest(cfg, system, user, onDelta, signal, maxTokens){
+    const anth = cfg.provider === 'anthropic';
+    const base = (cfg.base || AI_DEF[cfg.provider].base).replace(/\/+$/, '');
+    let url, headers, body;
+    if (anth){
+      url = base + '/v1/messages';
+      headers = { 'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' };
+      body = { model: cfg.model, max_tokens: maxTokens || 4096, stream: true, system: system, messages: [{ role: 'user', content: user }] };
+    } else {
+      url = base + '/chat/completions';
+      headers = { 'content-type': 'application/json' };
+      if (cfg.key) headers.authorization = 'Bearer ' + cfg.key;
+      body = { model: cfg.model, stream: true, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] };
+      if (maxTokens) body.max_tokens = maxTokens;
+    }
+    const r = await fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(body), signal: signal });
+    if (!r.ok){
+      let msg = '';
+      try { const j = await r.json(); msg = (j.error && (j.error.message || j.error)) || j.message || ''; } catch (err){}
+      const hint = r.status === 401 || r.status === 403 ? T('confira a chave.') : r.status === 429 ? T('limite de uso do provedor atingido.') : r.status === 404 ? T('modelo ou endereço não encontrado.') : '';
+      throw new Error('HTTP ' + r.status + (msg ? ': ' + (typeof msg === 'string' ? msg : JSON.stringify(msg)) : '') + (hint ? ' — ' + hint : ''));
+    }
+    if ((r.headers.get('content-type') || '').indexOf('text/event-stream') < 0 || !r.body){
+      const j = await r.json();
+      const t = anth ? (j.content && j.content[0] && j.content[0].text) : (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content);
+      if (t) onDelta(t);
+      return;
+    }
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    for (;;){
+      const chunk = await rd.read();
+      if (chunk.done) break;
+      buf += dec.decode(chunk.value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0){
+        const line = buf.slice(0, nl).replace(/\r$/, '');
+        buf = buf.slice(nl + 1);
+        if (line.indexOf('data:') !== 0) continue;
+        const data = line.slice(5).trim();
+        if (!data || data === '[DONE]') continue;
+        let o = null;
+        try { o = JSON.parse(data); } catch (err){ continue; }
+        if (o.error) throw new Error(typeof o.error === 'string' ? o.error : (o.error.message || 'provider error'));
+        if (anth){ if (o.type === 'content_block_delta' && o.delta && typeof o.delta.text === 'string') onDelta(o.delta.text); }
+        else { const ch = o.choices && o.choices[0], t = ch && ch.delta && ch.delta.content; if (t) onDelta(t); }
+      }
+    }
+  }
+  function aiGuessName(lang){
+    const m = { js: 'script.js', javascript: 'script.js', html: 'index.html', css: 'style.css', py: 'main.py', python: 'main.py', json: 'data.json', md: 'README.md', ts: 'index.ts' };
+    return m[(lang || '').toLowerCase()] || 'arquivo.txt';
+  }
+  function aiRender(done){
+    aiRaf = 0;
+    const out = aiEl('aiOut');
+    out.textContent = '';
+    const text = aiText, re = /```([\w+-]*)[ \t]*\n([\s\S]*?)(```|$)/g;
+    let last = 0, m;
+    const addText = s => { if (!s.trim()) return; const d = document.createElement('div'); d.className = 'ai-text'; d.textContent = s.replace(/^\n+|\n+$/g, ''); out.appendChild(d); };
+    while ((m = re.exec(text))){
+      if (m.index > last) addText(text.slice(last, m.index));
+      const closed = m[3] === '```', box = document.createElement('div'), bar = document.createElement('div'), pre = document.createElement('pre');
+      box.className = 'ai-code'; bar.className = 'ai-code-bar';
+      const lb = document.createElement('span'); lb.textContent = m[1] || 'code'; bar.appendChild(lb);
+      if (closed && done){
+        const act = document.createElement('span');
+        [['copy', T('Copiar')], ['apply', T('Aplicar')], ['new', T('Novo arquivo')]].forEach(a => {
+          const b = document.createElement('button');
+          b.className = 'btn btn-sm'; b.textContent = a[1]; b.setAttribute('data-act', a[0]); b.setAttribute('data-code', String(out.querySelectorAll('.ai-code').length)); b.setAttribute('data-lang', m[1] || '');
+          act.appendChild(b);
+        });
+        bar.appendChild(act);
+      }
+      pre.textContent = m[2];
+      box.appendChild(bar); box.appendChild(pre); out.appendChild(box);
+      last = m.index + m[0].length;
+      if (m[0].length === 0) re.lastIndex++;
+    }
+    if (last < text.length) addText(text.slice(last));
+    aiEl('aiNewRow').classList.toggle('hidden', !(done && out.querySelector('[data-act]')));
+    if (!done) out.scrollTop = out.scrollHeight;
+  }
+  function aiCodeOf(idx){
+    const re = /```[\w+-]*[ \t]*\n([\s\S]*?)```/g;
+    let m, i = 0;
+    while ((m = re.exec(aiText))){ if (i++ === idx) return m[1]; }
+    return '';
+  }
+  async function aiSend(){
+    if (aiBusy) return;
+    const cfg = aiConfig(), prompt = aiEl('aiPrompt').value.trim();
+    if (!prompt){ aiStatus(T('escreva uma pergunta ou escolha uma ação.')); return; }
+    if (!cfg.key && !aiLocal(cfg.base)){ aiShowSettings(true); aiEl('aiTestMsg').textContent = T('configure a chave primeiro.'); return; }
+    if (!cfg.model){ aiShowSettings(true); aiEl('aiTestMsg').textContent = T('informe o modelo.'); return; }
+    const ctx = aiBuildContext();
+    aiCtx = ctx.meta; aiText = '';
+    aiEl('aiOut').textContent = '';
+    aiBusy = true; aiEl('aiSend').classList.add('hidden'); aiEl('aiStop').classList.remove('hidden'); aiStatus(T('enviando...'));
+    aiAbort = new AbortController();
+    try {
+      await aiRequest(cfg, aiSystem(), (ctx.text ? ctx.text + '\n\n' : '') + prompt, d => { aiText += d; if (!aiRaf) aiRaf = requestAnimationFrame(() => aiRender(false)); }, aiAbort.signal);
+      aiStatus(T('pronto.'));
+    } catch (err){
+      if (err && err.name === 'AbortError') aiStatus(T('interrompido.'));
+      else if (err instanceof TypeError) aiStatus(T('não consegui falar com o provedor (rede, bloqueio de CORS ou endereço errado).'));
+      else aiStatus(err.message);
+    } finally {
+      aiBusy = false; aiAbort = null;
+      aiEl('aiSend').classList.remove('hidden'); aiEl('aiStop').classList.add('hidden');
+      aiRender(true);
+    }
+  }
+  function aiShowDiff(cur, next, pend){
+    aiPending = pend;
+    aiEl('aiDiffBody').innerHTML = renderDiff(lineDiff(cur.split('\n'), next.split('\n')));
+    aiEl('aiDiffOv').classList.add('open');
+  }
+  function aiApply(code){
+    const node = aiCtx && aiCtx.id && findNode(aiCtx.id);
+    if (!node || node.bin){ log(T('abra o arquivo no editor e marque "Arquivo aberto" ou "Seleção" para aplicar.'), 'warning'); return; }
+    const cur = feText(node.id) !== null ? feText(node.id) : (node.content || '');
+    let from, to, body = code.replace(/\n$/, '');
+    if (aiCtx.usedSel && cur.slice(aiCtx.selStart, aiCtx.selEnd) === aiCtx.selText){ from = aiCtx.selStart; to = aiCtx.selEnd; }
+    else if (aiCtx.usedFile){ from = 0; to = cur.length; if (cur.endsWith('\n')) body += '\n'; }
+    else { log(T('o trecho mudou desde o envio; selecione de novo e peça outra vez.'), 'warning'); return; }
+    aiShowDiff(cur, cur.slice(0, from) + body + cur.slice(to), { id: node.id, from: from, to: to, body: body });
+  }
+  function aiConfirmApply(){
+    const p = aiPending;
+    aiEl('aiDiffOv').classList.remove('open');
+    aiEl('aiOverlay').classList.remove('open');
+    if (!p) return;
+    openFileEditor(p.id);
+    feTa.focus();
+    feTa.setSelectionRange(p.from, p.to);
+    feInsert(p.body);
+    feRefresh();
+    log(T('mudança da IA aplicada no editor; salve com Ctrl+S (Ctrl+Z desfaz).'), 'success');
+    aiPending = null;
+  }
+  function aiNewFile(code, lang){
+    const name = aiEl('aiNewName').value.trim() || aiGuessName(lang);
+    if (!tree){ log(T('abra um projeto primeiro.'), 'warning'); return; }
+    if (/[\\/]/.test(name)){ log(T('nome inválido: não use / ou \\.'), 'error'); return; }
+    const sel = selectedId ? findNode(selectedId) : null, target = (sel ? (sel.type === 'folder' ? sel : findParent(sel.id)) : tree) || tree;
+    if (target.children.some(c => c.name.toLowerCase() === name.toLowerCase())){ log(T('já existe "') + name + T('" nesta pasta.'), 'error'); return; }
+    pushHistory();
+    target.children.push(makeNode(name, 'file', code.replace(/\n$/, '') + '\n'));
+    target.collapsed = false;
+    onTreeChanged();
+    log(T('adicionado: ') + name, 'success');
+  }
+  function aiOpenPanel(){
+    aiSel = editingFileId ? { id: editingFileId, start: feTa.selectionStart, end: feTa.selectionEnd, text: feTa.value.slice(feTa.selectionStart, feTa.selectionEnd) } : null;
+    const hasFile = !!aiSel, hasSel = !!(aiSel && aiSel.text);
+    [['aiCtxFile', hasFile, hasFile], ['aiCtxSel', hasSel, hasSel], ['aiCtxErr', !!aiLastErr, !!aiLastErr && !hasFile], ['aiCtxTree', !!tree, false]].forEach(a => {
+      aiEl(a[0]).disabled = !a[1]; aiEl(a[0]).checked = a[1] && a[2];
+    });
+    aiUpdateSize();
+    aiEl('aiOverlay').classList.add('open');
+    const c = aiConfig();
+    aiShowSettings(!c.key && !aiLocal(c.base));
+    if (!aiEl('aiSettings').classList.contains('hidden')) aiEl('aiKey').focus(); else aiEl('aiPrompt').focus();
+  }
+  function aiClosePanel(){
+    if (aiAbort) aiAbort.abort();
+    aiEl('aiDiffOv').classList.remove('open');
+    aiEl('aiOverlay').classList.remove('open');
+  }
+  aiEl('aiClose').addEventListener('click', aiClosePanel);
+  aiEl('aiGear').addEventListener('click', () => aiShowSettings(aiEl('aiSettings').classList.contains('hidden')));
+  aiEl('aiProv').addEventListener('change', () => { const d = AI_DEF[aiEl('aiProv').value]; aiEl('aiModel').value = d.model; aiEl('aiBase').value = ''; aiEl('aiBase').placeholder = d.base; });
+  aiEl('aiSave').addEventListener('click', () => { aiSaveSettings(); aiEl('aiTestMsg').textContent = T('configurações salvas.'); aiShowSettings(false); aiEl('aiPrompt').focus(); });
+  aiEl('aiForget').addEventListener('click', () => { aiKeyMem = ''; aiEl('aiKey').value = ''; try { localStorage.removeItem('rootbox_ai_key'); } catch (err){} aiEl('aiTestMsg').textContent = T('chave apagada.'); });
+  aiEl('aiTest').addEventListener('click', async () => {
+    aiSaveSettings();
+    const cfg = aiConfig(), msg = aiEl('aiTestMsg');
+    msg.textContent = T('testando...');
+    let got = '';
+    try { await aiRequest(cfg, 'Reply with the single word ok.', 'ping', d => { got += d; }, undefined, 16); msg.textContent = got ? T('funcionou: ') + got.slice(0, 40) : T('conectou, mas a resposta veio vazia.'); }
+    catch (err){ msg.textContent = err instanceof TypeError ? T('não consegui falar com o provedor (rede, bloqueio de CORS ou endereço errado).') : err.message; }
+  });
+  aiEl('aiSend').addEventListener('click', aiSend);
+  aiEl('aiStop').addEventListener('click', () => { if (aiAbort) aiAbort.abort(); });
+  aiEl('aiPrompt').addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); aiSend(); } });
+  document.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => {
+    const q = { explain: T('Explique o que este código faz, de forma curta.'), fix: T('Encontre e corrija o problema. Se houver erro no console, use-o como pista.'), improve: T('Sugira melhorias de legibilidade e boas práticas, mantendo o comportamento.'), gen: T('Crie um arquivo novo para: ') };
+    aiEl('aiPrompt').value = q[b.getAttribute('data-q')]; aiEl('aiPrompt').focus();
+  }));
+  ['aiCtxFile', 'aiCtxSel', 'aiCtxErr', 'aiCtxTree'].forEach(id => aiEl(id).addEventListener('change', aiUpdateSize));
+  aiEl('aiOut').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const code = aiCodeOf(+b.getAttribute('data-code')), act = b.getAttribute('data-act');
+    if (act === 'copy'){ try { navigator.clipboard.writeText(code); log(T('copiado.'), 'info'); } catch (err){ log(T('não foi possível copiar: ') + err.message, 'error'); } }
+    else if (act === 'apply') aiApply(code);
+    else aiNewFile(code, b.getAttribute('data-lang'));
+  });
+  aiEl('aiApply').addEventListener('click', aiConfirmApply);
+  aiEl('aiDiffCancel').addEventListener('click', () => aiEl('aiDiffOv').classList.remove('open'));
+  aiEl('btnAiEditor').addEventListener('click', aiOpenPanel);
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'i'){ e.preventDefault(); if (aiIsOpen()) aiClosePanel(); else aiOpenPanel(); }
+  });
+
+  /* ═══════════════════════════════════════════════════════
      ARRASTAR E SOLTAR (importar arquivos e pastas)
   ═══════════════════════════════════════════════════════ */
   const DROP_IGNORE = new Set(['node_modules', '.git', '__pycache__', '.DS_Store', 'Thumbs.db']);
@@ -4134,6 +4700,8 @@ await py.runPythonAsync(window.__PY_CODE);
     dragDepth = 0;
     dropHint.classList.remove('show');
     if (editingFileId || quickIsOpen()){ log(T('feche o editor/HTML rápido para importar.'), 'warning'); return; }
+    const pwbFile = Array.from(e.dataTransfer.files || []).find(f => /\.pwb$/i.test(f.name));
+    if (pwbFile){ pwbImport(pwbFile); return; }
     const items = Array.from(e.dataTransfer.items || []).filter(i => i.kind === 'file').map(i => ({
       h: i.getAsFileSystemHandle ? i.getAsFileSystemHandle() : null,
       en: i.webkitGetAsEntry ? i.webkitGetAsEntry() : null,
@@ -4179,6 +4747,10 @@ await py.runPythonAsync(window.__PY_CODE);
     { label: T('Atalhos de teclado (Ctrl+/)'), run: openHelp },
     { label: 'Idioma / Language', run: () => setLang(LANG === 'en' ? 'pt' : 'en') },
     { label: T('Salvar tudo no disco'), run: diskSyncAll },
+    { label: T('Exportar todos os projetos (.pwb)'), run: exportPwbAll },
+    { label: T('Exportar projeto atual (.pwb)'), run: exportPwbCurrent },
+    { label: T('Assistente de IA (Ctrl+I)'), run: aiOpenPanel },
+    { label: T('Importar arquivo .pwb'), run: () => document.getElementById('pwbInput').click() },
     { label: T('Desconectar da pasta do disco'), run: diskDisconnect },
     { label: T('Importar pasta do computador'), run: () => document.getElementById('importInput').click() },
     { label: 'Validar estrutura', run: () => runValidation(false) },
@@ -4267,7 +4839,7 @@ await py.runPythonAsync(window.__PY_CODE);
       if (!confirmOpen) openPalette(e.key === 'F1' || e.shiftKey ? '>' : '');
       return;
     }
-    if (confirmOpen || palOpen() || runOpen() || quickIsOpen() || editingFileId || document.getElementById('loadProjectModal').classList.contains('open')) return;
+    if (confirmOpen || palOpen() || runOpen() || quickIsOpen() || aiIsOpen() || editingFileId || document.getElementById('loadProjectModal').classList.contains('open')) return;
     const tag = (e.target.tagName || '').toLowerCase();
     if (['textarea', 'input', 'select', 'button'].includes(tag) || !tree || mod) return;
     const node = selectedId ? findNode(selectedId) : null;
@@ -4293,7 +4865,7 @@ await py.runPythonAsync(window.__PY_CODE);
   refreshUI();
   try {
     const rid = sessionStorage.getItem('rb_restore');
-    if (rid){ sessionStorage.removeItem('rb_restore'); loadProjectById(rid); }
+    if (rid){ sessionStorage.removeItem('rb_restore'); projReadyP.then(() => loadProjectById(rid)); }
   } catch (err){}
 })();
 </script>
