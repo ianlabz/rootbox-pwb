@@ -12,8 +12,17 @@
 - Export as ZIP or write the project to a folder. Images, fonts, audio and video are supported.
 
 **Editor**
+- Syntax colors (HTML, CSS, JS/TS/JSON, Python, Markdown) and autocomplete (tags, attributes, CSS properties, JS/Python keywords and words from your project; `Ctrl+Space` forces it).
 - Tabs, line numbers, auto-indent, find & replace (`Ctrl+F` / `Ctrl+H`), command palette (`F1`), file search (`Ctrl+P`).
 - Per-file version history with a diff and one-click restore.
+
+**AI assistant (bring your own key)** — `Ctrl+I`
+- Explain, fix or improve code, or generate a new file. You choose what is sent (open file, selection, last console error, project structure).
+- Works with Anthropic and any OpenAI-compatible API. Your key stays in your browser and goes straight to the provider.
+- Proposed changes are shown as a diff and only applied when you accept; `Ctrl+Z` undoes them.
+
+**Backup and transport (`.pwb`)**
+- Export all projects (or one) to a `.pwb` file and import it anywhere. It is a ZIP with a manifest and your real files, including images and fonts.
 
 **Run**
 - **HTML preview** that resolves your CSS, JS, images and fonts, follows links between your pages, and can be shown at phone/tablet/laptop sizes or live next to the editor.
@@ -34,7 +43,8 @@ Open `index.html` in a browser, or host it anywhere that serves static files.
 
 - Your projects stay in your browser (`localStorage` and `IndexedDB`). Nothing is uploaded.
 - Previews run in an isolated iframe: the code you run cannot read your saved projects or touch the app.
-- Network requests are limited to: Google Fonts (interface fonts) and, only when you run a `.py` file, the Python runtime from jsDelivr.
+- Projects are stored in IndexedDB (no 5 MB limit). Nothing is uploaded.
+- Network requests are limited to: Google Fonts (interface fonts), the Python runtime from jsDelivr (only when you run a `.py` file) and, only when you use the AI assistant, the provider you chose.
 
 ## Limits
 
@@ -55,7 +65,9 @@ MIT — see [LICENSE](LICENSE). Includes [JSZip](https://stuk.github.io/jszip/) 
 **Rootbox** é uma bancada de projetos que roda inteira no navegador: monte uma estrutura de pastas, edite os arquivos e rode o resultado (HTML, JavaScript e Python) num preview isolado. É um único `index.html`, sem servidor e sem instalação.
 
 - **Estrutura:** cole uma árvore de pastas, valide, gere o projeto, importe arrastando uma pasta ou abra uma pasta real e salve direto nela (Chrome/Edge). Exporte em ZIP.
-- **Editor:** abas, busca e substituição, paleta de comandos, histórico de versões com diferenças.
+- **Editor:** cores, autocompletar, abas, busca e substituição, paleta de comandos, histórico de versões com diferenças.
+- **IA (`Ctrl+I`):** com a sua própria chave de API (Anthropic ou compatível com OpenAI); a chave fica só no navegador.
+- **Backup:** exporte e importe projetos em arquivos `.pwb`.
 - **Rodar:** preview de HTML com seu CSS, JS, imagens e fontes; inspetor (clique no elemento e vá ao código); mock de API (`mock-api.json`); console de JS; Python; HTML rápido.
 - **Privacidade:** tudo fica no seu navegador; o preview roda isolado.
 - **Publicar:** envie o `index.html` (e o `vercel.json` na Vercel). Não há etapa de build.
