@@ -983,6 +983,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     .ver-new input { flex: 1; min-width: 0; height: 28px; font: 12px var(--mono); }
     .ver-new .btn { height: 28px; }
     .ver-list { display: flex; flex-direction: column; gap: 6px; max-height: 44vh; overflow: auto; }
+    .tl-item { display: flex; flex-direction: column; }
+    .tl-item .project-card { margin-bottom: 0; }
+    .tl-diff { max-height: 30vh; margin-bottom: 4px; }
+    .ss-repl { display: flex; gap: 6px; align-items: stretch; }
+    .side-search .ss-repl input[type="text"] { flex: 1; min-width: 0; width: auto; }
+    .ss-repl .btn { flex-shrink: 0; }
 
     /* ── Confirm Modal ─────────────────────────────── */
     .confirm-overlay {
@@ -1235,6 +1241,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       <button class="icon-btn on" id="tbConsole" title="Recolher console"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg></button>
       <button class="icon-btn" id="tbAi" title="Assistente de IA (Ctrl+I)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z"></path></svg></button>
     </div>
+    <button class="btn btn-sm primary hidden" id="tbSaveDraft" title="Salvar este projeto na lista de projetos">Salvar projeto</button>
     <span>local</span>
     <span id="langBtn" class="lang-btn" title="Idioma / Language"></span>
     <span>v3.0.0</span>
@@ -1279,6 +1286,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         <button class="icon-btn" id="btnImportSide" title="Importar pasta do computador">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"></path><path d="M12 10v5M9.5 13l2.5 2.5 2.5-2.5"></path></svg>
         </button>
+        <button class="icon-btn" id="btnTlSide" title="Histórico do projeto (linha do tempo)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="14" y2="18"></line></svg>
+        </button>
         <button class="icon-btn" id="btnVerSide" title="Versões nomeadas do projeto">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"></path><polyline points="3 4 3 9 8 9"></polyline><polyline points="12 7 12 12 15 14"></polyline></svg>
         </button>
@@ -1293,7 +1303,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     <div class="sidebar-content hidden" id="sidebarSearch">
       <div class="side-search">
         <input type="text" id="ssInput" placeholder="Buscar nos arquivos..." autocomplete="off" spellcheck="false">
-        <div class="ss-row"><label title="Diferenciar maiúsculas"><input type="checkbox" id="ssCase"> Aa</label><span id="ssInfo"></span></div>
+        <div class="ss-row"><label title="Diferenciar maiúsculas"><input type="checkbox" id="ssCase"> Aa</label><label title="Substituir nos arquivos do projeto"><input type="checkbox" id="ssReplOn"> Substituir</label><span id="ssInfo"></span></div>
+        <div class="ss-repl hidden" id="ssReplRow">
+          <input type="text" id="ssReplInput" placeholder="Substituir por..." autocomplete="off" spellcheck="false" title="Texto novo">
+          <button class="btn btn-sm" id="ssReplAll" title="Substituir em todos os arquivos do projeto">Substituir tudo</button>
+        </div>
         <div id="ssResults"></div>
       </div>
     </div>
@@ -1735,6 +1749,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     <div class="modal-body gh-body">
       <div class="gh-prev-sum" id="ghPrevSummary"></div>
       <div class="gh-prev-list" id="ghPrevList"></div>
+      <label class="gh-chk" id="ghPrevSaveRow" title="Desligado, o repositório abre só para ver e não entra na lista de projetos."><input type="checkbox" id="ghPrevSave" checked> Salvar como projeto (aparece na lista)</label>
     </div>
     <div class="gh-prev-foot">
       <button class="btn btn-sm" id="ghPrevCancel">Cancelar</button>
@@ -1790,6 +1805,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         <button class="btn btn-sm primary" id="verSave">Salvar versão atual</button>
       </div>
       <div class="ver-list" id="verList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TIMELINE MODAL ═══ -->
+<div class="modal-overlay" id="tlModal">
+  <div class="modal-box gh-box">
+    <div class="modal-head">
+      <div class="pane-title">Histórico do projeto</div>
+      <button class="icon-btn" id="tlClose" title="Fechar (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+    </div>
+    <div class="modal-body gh-body">
+      <p class="ai-note">Cada mudança importante do projeto (arquivo salvo, IA, GitHub, importação) guarda um retrato aqui. "Ver mudanças" mostra o que aquele passo alterou; "Restaurar" volta o projeto para aquele ponto. Ficam guardados os 30 últimos passos.</p>
+      <div class="ver-list" id="tlList"></div>
     </div>
   </div>
 </div>
@@ -2000,7 +2029,39 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     "Problemas encontrados:": "Problems found:",
     "erros": "errors",
     "avisos": "warnings",
-    "importação cancelada.": "import cancelled."
+    "importação cancelada.": "import cancelled.",
+    "Salvar como projeto (aparece na lista)": "Save as a project (shows in the project list)",
+    "Desligado, o repositório abre só para ver e não entra na lista de projetos.": "When off, the repository opens for viewing only and does not go into the project list.",
+    "aberto só para ver: não entra na lista de projetos. Clique em \"Salvar projeto\" para guardar.": "opened for viewing only: it does not go into the project list. Click \"Save project\" to keep it.",
+    "Salvar projeto": "Save project",
+    "Salvar este projeto na lista de projetos": "Save this project in the project list",
+    "projeto salvo:": "project saved:",
+    "Histórico do projeto": "Project history",
+    "Histórico do projeto (linha do tempo)": "Project history (timeline)",
+    "Cada mudança importante do projeto (arquivo salvo, IA, GitHub, importação) guarda um retrato aqui. \"Ver mudanças\" mostra o que aquele passo alterou; \"Restaurar\" volta o projeto para aquele ponto. Ficam guardados os 30 últimos passos.": "Every important change to the project (file saved, AI, GitHub, import) keeps a snapshot here. \"View changes\" shows what that step changed; \"Restore\" puts the project back at that point. The last 30 steps are kept.",
+    "nenhum passo guardado ainda. Salve um arquivo, aplique uma mudança da IA ou importe algo para começar.": "no step saved yet. Save a file, apply an AI change or import something to start.",
+    "Ver mudanças": "View changes",
+    "nenhuma diferença nos arquivos.": "no file difference.",
+    "restaurar do histórico": "restore from history",
+    "Restaurar o projeto como estava em": "Restore the project as it was at",
+    "O projeto atual será substituído; Ctrl+Z desfaz.": "The current project will be replaced; Ctrl+Z undoes it.",
+    "projeto restaurado:": "project restored:",
+    "restaurado:": "restored:",
+    "salvo:": "saved:",
+    "renomeado:": "renamed:",
+    "pasta criada:": "folder created:",
+    "arquivo criado:": "file created:",
+    "puxado do GitHub:": "pulled from GitHub:",
+    "Substituir tudo": "Replace all",
+    "Substituir por...": "Replace with...",
+    "Substituir nos arquivos do projeto": "Replace in the project files",
+    "Substituir em todos os arquivos do projeto": "Replace in all project files",
+    "Texto novo": "New text",
+    "substituído:": "replaced:",
+    "ocorrência(s) em": "occurrence(s) in",
+    " arquivo(s). Desfaz com Ctrl+Z.": " file(s). Ctrl+Z undoes it.",
+    "nenhum resultado para substituir.": "no results to replace.",
+    " arquivo(s) com alterações não salvas não foram substituídos.": " file(s) with unsaved changes were not replaced."
   });
   const INJ_EN = [["sem mock para ", "no mock for "], [" (clique em API para criar o mock-api.json)", " (click API to create mock-api.json)"], ["[api] erro no mock: ", "[api] mock error: "], ["Promise rejeitada: ", "Promise rejected: "], ["não consegui carregar o Python (Pyodide). Ele precisa de internet na primeira vez.", "couldn't load Python (Pyodide). It needs internet the first time."], ["carregando o Python (Pyodide)... na primeira vez são uns 10 MB", "loading Python (Pyodide)... about 10 MB the first time"], [" pronto.", " ready."]];
   let LANG = 'en';
@@ -2132,6 +2193,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   let editingFileId = null;
   let selectedId = null;
   let currentProjectId = null;
+  let draftMode = false;
   let activeTab = 'import';
 
   /* ═══════════════════════════════════════════════════════
@@ -2617,6 +2679,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         log(T('já existe "') + v + T('" nesta pasta.'), 'error'); onTreeChanged(); return;
       }
       pushHistory();
+      const oldName = node.name;
       const oldDiskPath = (diskActive() && node !== tree) ? feNodePath(id).join('/') : null;
       node.name = v;
       if (node === tree) document.getElementById('projectNameInput').value = v;
@@ -2624,6 +2687,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         const newDiskPath = feNodePath(id).join('/');
         if (newDiskPath && newDiskPath !== oldDiskPath) diskRename(oldDiskPath, newDiskPath).catch(err => log(T('erro ao renomear no disco: ') + err.message, 'error'));
       }
+      onTreeChanged();
+      tlSnap(T('renomeado: ') + oldName + ' → ' + node.name);
+      return;
     }
     onTreeChanged();
   }
@@ -2635,6 +2701,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (type === 'folder') v = v.replace(/\/+$/, '');
     const parent = findNode(pendingNew.parentId);
     pendingNew = null;
+    let addedLabel = null;
     if (parent && v){
       try {
         const parts = v.split('/').filter(Boolean);
@@ -2663,12 +2730,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           if (type === 'folder') diskMkdir(dp).catch(err => log(T('erro ao criar pasta no disco: ') + err.message, 'error'));
           else diskWrite(dp, added.content || '').catch(err => log(T('erro ao salvar no disco (') + dp + '): ' + err.message, 'error'));
         }
-        log(T('adicionado: ') + parts.join('/') + (type === 'folder' ? '/' : ''), 'success');
+        addedLabel = parts.join('/') + (type === 'folder' ? '/' : '');
+        log(T('adicionado: ') + addedLabel, 'success');
       } catch (err){
         log(T('nome inválido: ') + err.message, 'error');
       }
     }
     onTreeChanged();
+    if (addedLabel) tlSnap((type === 'folder' ? T('pasta criada: ') : T('arquivo criado: ')) + addedLabel);
   }
 
   let nameClickTimer = null;
@@ -2723,6 +2792,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (delDiskPath) diskRemove(delDiskPath).catch(err => log(T('erro ao remover no disco: ') + err.message, 'error'));
     log(T('removido: ') + node.name, 'warning');
     onTreeChanged();
+    tlSnap(T('removido: ') + node.name);
   }
 
   document.getElementById('sidebarContent').addEventListener('dblclick', e => {
@@ -2808,6 +2878,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       }
     }
     pushHistory();
+    draftMode = false;
     if (tree){ tree.name = name; }
     else { tree = makeNode(name, 'folder'); }
     currentProjectId = existing ? existing.id : null;
@@ -3092,16 +3163,19 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   function saveFile(andClose){
     if (!editingFileId) return;
     const id = editingFileId, node = findNode(id);
+    let saved = false;
     if (node){
       if (feTa.value !== (node.content || '')){
         pushHistory();
         histRecord(id, node.content || '', feTa.value);
         node.content = feTa.value;
+        saved = true;
         log(T('conteúdo salvo: ') + node.name, 'success');
       }
       feOriginal = feTa.value;
     }
     onTreeChanged();
+    if (saved && node) tlSnap(T('salvo: ') + node.name);
     diskSaveNode(id);
     liveRefresh(false);
     if (andClose) feCloseTab(id); else feRefresh();
@@ -3120,6 +3194,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (c) log(c + T(' arquivo(s) salvo(s).'), 'success');
     changedIds.forEach(diskSaveNode);
     onTreeChanged();
+    if (c) tlSnap(c + T(' arquivo(s) salvo(s).'));
     liveRefresh(false);
     feRefresh();
   }
@@ -3443,7 +3518,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (sideView === 'search') renderSearchResults();
     wsRender();
     renderProjectSelect();
+    draftUI();
     diskUI();
+  }
+  function draftUI(){
+    const b = document.getElementById('tbSaveDraft');
+    if (b) b.classList.toggle('hidden', !draftMode);
   }
   function onTreeChanged(){
     diskUI();
@@ -3503,7 +3583,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   }
   const projReadyP = projInit();
   function autoSave(){
-    if (!tree) return;
+    if (!tree || draftMode) return;
     const all = loadAllProjects();
     if (!currentProjectId){
       const existing = Object.values(all).find(p => p.name === tree.name);
@@ -3579,6 +3659,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (!proj) return;
     tree = regenerateIds(JSON.parse(JSON.stringify(proj.tree)));
     currentProjectId = id;
+    draftMode = false;
     uiState.lastProjectId = id;
     uiSave();
     renamingId = null;
@@ -3598,6 +3679,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (wsActive === WS_HOME){ wsActive = WS_IMPORT; wsRender(); }
     log(T('projeto "') + tree.name + T('" carregado.'), 'success');
   }
+
+  function saveDraftAsProject(){
+    if (!draftMode || !tree) return;
+    draftMode = false;
+    currentProjectId = null;
+    autoSave();
+    refreshUI();
+    log(T('projeto salvo: ') + tree.name, 'success');
+  }
+  document.getElementById('tbSaveDraft').addEventListener('click', saveDraftAsProject);
 
   async function deleteProjectById(id){
     const all = loadAllProjects();
@@ -3646,7 +3737,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     const empty = '<div class="empty-hint">' + escapeHtml(T('nenhuma versão salva ainda. Escreva um nome e salve a versão atual.')) + '</div>';
     if (!tree || !currentProjectId){ box.innerHTML = empty; return; }
     let list = [];
-    try { list = (await idbAllS('versions')).map(r => r.v).filter(v => v && v.projectId === currentProjectId).sort((a, b) => b.at - a.at); } catch (err){}
+    try { list = (await idbAllS('versions')).map(r => r.v).filter(v => v && !v.tl && v.projectId === currentProjectId).sort((a, b) => b.at - a.at); } catch (err){}
     verItems = list;
     if (!list.length){ box.innerHTML = empty; return; }
     box.innerHTML = list.map(v => {
@@ -3695,6 +3786,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     assetsHydrate();
     refreshUI();
     onTreeChanged();
+    tlSnap(T('versão restaurada: ') + v.label);
     verClose();
     log(T('versão restaurada: ') + v.label, 'success');
   }
@@ -3724,6 +3816,110 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     if (p){ verExport(p.getAttribute('data-ver-pwb')); return; }
     const d = e.target.closest('[data-ver-del]');
     if (d){ verDelete(d.getAttribute('data-ver-del')); }
+  });
+
+  /* ═══════════════════════════════════════════════════════
+     HISTÓRICO DO PROJETO (LINHA DO TEMPO)
+  ═══════════════════════════════════════════════════════ */
+  const TL_MAX = 30;
+  let tlItems = [], tlLastKey = '';
+  function tlFileMap(t){
+    const m = Object.create(null);
+    (function walk(n, p){
+      (n.children || []).forEach(c => {
+        const q = p + c.name;
+        if (c.type === 'folder') walk(c, q + '/'); else m[q] = c;
+      });
+    })(t, '');
+    return m;
+  }
+  function tlDiff(prev, cur){
+    const a = prev ? tlFileMap(prev) : Object.create(null), b = tlFileMap(cur);
+    const added = [], mod = [], removed = [], same = [];
+    Object.keys(b).forEach(p => {
+      const x = a[p];
+      if (!x){ added.push(p); return; }
+      const eq = x.bin || b[p].bin ? (!!x.bin === !!b[p].bin) : (x.content || '') === (b[p].content || '');
+      (eq ? same : mod).push(p);
+    });
+    Object.keys(a).forEach(p => { if (!b[p]) removed.push(p); });
+    added.sort(); mod.sort(); removed.sort();
+    return { added: added, mod: mod, removed: removed, same: same };
+  }
+  async function tlSnap(label){
+    if (!tree || !currentProjectId || draftMode) return;
+    const snap = JSON.stringify(tree);
+    const key = currentProjectId + '|' + label + '|' + snap;
+    if (key === tlLastKey) return;
+    tlLastKey = key;
+    const id = 'tl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const entry = { id: id, tl: true, projectId: currentProjectId, name: tree.name, label: String(label || '').slice(0, 80), at: Date.now(), tree: JSON.parse(snap) };
+    const ok = await idbPutS('versions', id, entry);
+    if (!ok) return;
+    try {
+      const rs = (await idbAllS('versions')).filter(r => r.v && r.v.tl && r.v.projectId === currentProjectId).sort((x, y) => (y.v.at || 0) - (x.v.at || 0));
+      rs.slice(TL_MAX).forEach(r => idbDelS('versions', r.k));
+    } catch (err){}
+    if (document.getElementById('tlModal').classList.contains('open')) tlRefresh();
+  }
+  async function tlRefresh(){
+    const box = document.getElementById('tlList');
+    const empty = '<div class="empty-hint">' + escapeHtml(T('nenhum passo guardado ainda. Salve um arquivo, aplique uma mudança da IA ou importe algo para começar.')) + '</div>';
+    if (!tree || !currentProjectId){ box.innerHTML = empty; return; }
+    let list = [];
+    try { list = (await idbAllS('versions')).map(r => r.v).filter(v => v && v.tl && v.projectId === currentProjectId).sort((a, b) => (b.at || 0) - (a.at || 0)); } catch (err){}
+    tlItems = list;
+    if (!list.length){ box.innerHTML = empty; return; }
+    box.innerHTML = list.map((v, i) => {
+      const d = tlDiff(i + 1 < list.length ? list[i + 1].tree : null, v.tree);
+      const sec = (title, cls, mark, arr) => {
+        if (!arr.length) return '';
+        return '<div class="p-sec">' + escapeHtml(title) + ' (' + arr.length + ')</div>' + arr.map(p => '<div class="' + cls + '">' + mark + ' ' + escapeHtml(p) + '</div>').join('');
+      };
+      let dh = sec(T('novos'), 'p-new', '+', d.added) + sec(T('alterados'), 'p-mod', '~', d.mod) + sec(T('removidos'), 'p-del', '-', d.removed);
+      if (!dh) dh = '<div>' + escapeHtml(T('nenhuma diferença nos arquivos.')) + '</div>';
+      return '<div class="tl-item">' +
+        '<div class="project-card"><div class="pc-info"><span class="pc-name">' + escapeHtml(v.label) + '</span>' +
+        '<span class="pc-meta">' + formatUpdatedAt(v.at) + ' · ' + d.added.length + T(' novo(s)') + ' · ' + d.mod.length + T(' alterado(s)') + ' · ' + d.removed.length + T(' removido(s)') + '</span></div>' +
+        '<div class="pc-actions"><button class="btn btn-sm" data-tl-view="' + escapeHtml(v.id) + '">' + escapeHtml(T('Ver mudanças')) + '</button>' +
+        '<button class="btn btn-sm" data-tl-restore="' + escapeHtml(v.id) + '">' + escapeHtml(T('Restaurar')) + '</button></div></div>' +
+        '<div class="gh-prev-list tl-diff hidden" id="tlDiff_' + escapeHtml(v.id) + '">' + dh + '</div></div>';
+    }).join('');
+  }
+  function tlOpen(){
+    if (!tree){ log(T('abra um projeto primeiro.'), 'warning'); return; }
+    document.getElementById('tlList').innerHTML = '';
+    document.getElementById('tlModal').classList.add('open');
+    tlRefresh();
+  }
+  function tlClose(){ document.getElementById('tlModal').classList.remove('open'); }
+  async function tlRestore(id){
+    const v = tlItems.find(x => x.id === id);
+    if (!v || !tree) return;
+    const ok = await customConfirm(T('Restaurar o projeto como estava em ') + formatUpdatedAt(v.at) + ' ("' + v.label + '")? ' + T('O projeto atual será substituído; Ctrl+Z desfaz.'), T('restaurar do histórico'));
+    if (!ok) return;
+    pushHistory();
+    tree = regenerateIds(cloneDeep(v.tree));
+    currentProjectId = v.projectId;
+    draftMode = false;
+    closeFileEditor();
+    document.getElementById('projectNameInput').value = tree.name;
+    document.getElementById('estruturaInput').value = renderAsciiText(tree);
+    assetsHydrate();
+    refreshUI();
+    onTreeChanged();
+    tlClose();
+    tlSnap(T('restaurado: ') + v.label);
+    log(T('projeto restaurado: ') + v.label, 'success');
+  }
+  document.getElementById('btnTlSide').addEventListener('click', tlOpen);
+  document.getElementById('tlClose').addEventListener('click', tlClose);
+  document.getElementById('tlModal').addEventListener('click', e => { if (e.target.id === 'tlModal') tlClose(); });
+  document.getElementById('tlList').addEventListener('click', e => {
+    const v = e.target.closest('[data-tl-view]');
+    if (v){ const box = document.getElementById('tlDiff_' + v.getAttribute('data-tl-view')); if (box) box.classList.toggle('hidden'); return; }
+    const r = e.target.closest('[data-tl-restore]');
+    if (r) tlRestore(r.getAttribute('data-tl-restore'));
   });
 
   /* ═══════════════════════════════════════════════════════
@@ -3921,6 +4117,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       else if (document.getElementById('ghPrevModal').classList.contains('open')) resolveGhPrev(null);
       else if (document.getElementById('impProbModal').classList.contains('open')) resolveImpProb(false);
       else if (document.getElementById('impModeModal').classList.contains('open')) resolveImportMode(null);
+      else if (document.getElementById('tlModal').classList.contains('open')) tlClose();
       else if (document.getElementById('verModal').classList.contains('open')) verClose();
       else if (palOpen()) closePalette();
       else if (document.getElementById('ghModal').classList.contains('open')) ghClose();
@@ -5729,6 +5926,7 @@ await py.runPythonAsync(window.__PY_CODE);
     rep.classList.toggle('primary', data.hasTree);
     nw.classList.toggle('primary', !data.hasTree);
     nw.textContent = data.hasTree ? T('Criar projeto novo') : T('Abrir como projeto novo');
+    document.getElementById('ghPrevSaveRow').classList.toggle('hidden', false);
     document.getElementById('ghPrevModal').classList.add('open');
     return new Promise(resolve => { ghPrevResolver = resolve; });
   }
@@ -5738,8 +5936,8 @@ await py.runPythonAsync(window.__PY_CODE);
   }
   document.getElementById('ghPrevCancel').addEventListener('click', () => resolveGhPrev(null));
   document.getElementById('ghPrevX').addEventListener('click', () => resolveGhPrev(null));
-  document.getElementById('ghPrevReplace').addEventListener('click', () => resolveGhPrev('replace'));
-  document.getElementById('ghPrevNew').addEventListener('click', () => resolveGhPrev('new'));
+  document.getElementById('ghPrevReplace').addEventListener('click', () => resolveGhPrev({ mode: 'replace', save: true }));
+  document.getElementById('ghPrevNew').addEventListener('click', () => resolveGhPrev({ mode: 'new', save: document.getElementById('ghPrevSave').checked }));
   document.getElementById('ghPrevModal').addEventListener('click', e => { if (e.target.id === 'ghPrevModal') resolveGhPrev(null); });
   function ghBuildTree(rootName, recs){
     const root = { id: uid(), name: rootName, type: 'folder', children: [], collapsed: false };
@@ -5834,8 +6032,9 @@ await py.runPythonAsync(window.__PY_CODE);
       }
       const removed = Object.keys(local).filter(p => !remote[p]);
       added.sort(); mod.sort(); removed.sort();
-      const mode = await ghPreview({ added: added, mod: mod, removed: removed, same: same, hasTree: !!tree, repo: owner + '/' + repo, branch: branch, total: recs.length });
-      if (!mode){ ghMsg(T('cancelado.'), ''); return; }
+      const pick = await ghPreview({ added: added, mod: mod, removed: removed, same: same, hasTree: !!tree, repo: owner + '/' + repo, branch: branch, total: recs.length });
+      if (!pick){ ghMsg(T('cancelado.'), ''); return; }
+      const mode = pick.mode;
       if (mode === 'replace' && tree){
         const oldName = tree.name;
         pushHistory();
@@ -5846,6 +6045,7 @@ await py.runPythonAsync(window.__PY_CODE);
         document.getElementById('estruturaInput').value = renderAsciiText(tree);
         refreshUI();
         onTreeChanged();
+        tlSnap(T('puxado do GitHub: ') + owner + '/' + repo);
         ghModalCloseForPull();
         ghLinkSave({ repo: owner + '/' + repo, branch: branch });
         const url = 'github.com/' + owner + '/' + repo + ' (' + branch + ')';
@@ -5855,17 +6055,34 @@ await py.runPythonAsync(window.__PY_CODE);
         const all = loadAllProjects();
         let name = repo, k = 2;
         while (Object.values(all).some(p => p.name === name)){ name = repo + ' (' + k + ')'; k++; }
-        const root = ghBuildTree(name, recs);
-        const id = genProjectId();
-        all[id] = { id: id, name: name, tree: root, updatedAt: Date.now() };
-        saveAllProjects(all, [id]);
-        renderProjectList();
-        ghModalCloseForPull();
-        loadProjectById(id);
-        ghLinkSave({ repo: owner + '/' + repo, branch: branch });
         const url = 'github.com/' + owner + '/' + repo + ' (' + branch + ')';
-        ghMsg(T('projeto puxado: ') + url + ' — ' + recs.length + T(' arquivo(s).') + T(' salvo como projeto novo: ') + name, 'ok');
-        log(T('projeto puxado do GitHub: ') + owner + '/' + repo + ' — ' + recs.length + T(' arquivo(s).') + T(' salvo como projeto novo: ') + name, 'success');
+        if (!pick.save){
+          pushHistory();
+          tree = ghBuildTree(name, recs);
+          currentProjectId = null;
+          draftMode = true;
+          closeFileEditor();
+          document.getElementById('projectNameInput').value = tree.name;
+          document.getElementById('estruturaInput').value = renderAsciiText(tree);
+          onTreeChanged();
+          ghModalCloseForPull();
+          ghLinkSave({ repo: owner + '/' + repo, branch: branch });
+          const note = T('aberto só para ver: não entra na lista de projetos. Clique em "Salvar projeto" para guardar.');
+          ghMsg(T('projeto puxado: ') + url + ' — ' + recs.length + T(' arquivo(s).') + ' ' + note, 'ok');
+          log(T('projeto puxado do GitHub: ') + owner + '/' + repo + ' — ' + recs.length + T(' arquivo(s).') + ' ' + note, 'success');
+        } else {
+          const root = ghBuildTree(name, recs);
+          const id = genProjectId();
+          all[id] = { id: id, name: name, tree: root, updatedAt: Date.now() };
+          saveAllProjects(all, [id]);
+          renderProjectList();
+          ghModalCloseForPull();
+          loadProjectById(id);
+          ghLinkSave({ repo: owner + '/' + repo, branch: branch });
+          ghMsg(T('projeto puxado: ') + url + ' — ' + recs.length + T(' arquivo(s).') + T(' salvo como projeto novo: ') + name, 'ok');
+          log(T('projeto puxado do GitHub: ') + owner + '/' + repo + ' — ' + recs.length + T(' arquivo(s).') + T(' salvo como projeto novo: ') + name, 'success');
+          tlSnap(T('puxado do GitHub: ') + owner + '/' + repo);
+        }
       }
       ghClose();
     } catch (err){
@@ -6512,6 +6729,7 @@ await py.runPythonAsync(window.__PY_CODE);
         if (n && n.type === 'file'){ feTa.value = n.content || ''; feOriginal = feTa.value; delete feBuf[editingFileId]; feRefresh(); }
       }
       onTreeChanged();
+      tlSnap(aiL('mudança da IA aplicada', 'AI change applied'));
       if (diskActive() && diskOps.length) diskApplyOps(diskOps);
       if (document.body.classList.contains('ai-focus') && aiIsOpen()){
         if (runOpen()) liveRefresh(false, true);
@@ -7147,6 +7365,7 @@ await py.runPythonAsync(window.__PY_CODE);
     document.getElementById('projectNameInput').value = tree.name;
     document.getElementById('estruturaInput').value = renderAsciiText(tree);
     onTreeChanged();
+    tlSnap(T('importado: ') + st.count + T(' arquivo(s).'));
     log(T('importado: ') + st.count + T(' arquivo(s).'), 'success');
     if (st.skipped) log(st.skipped + T(' arquivo(s) ignorado(s) (binários, maiores que 1 MB ou ilegíveis).'), 'warning');
     if (st.capped) log(T('limite de 500 arquivos atingido; o restante foi ignorado.'), 'warning');
@@ -7260,6 +7479,8 @@ await py.runPythonAsync(window.__PY_CODE);
     { label: T('Baixar pasta'), run: () => document.getElementById('btnFolder').click() },
     { label: T('Copiar árvore'), run: () => document.getElementById('btnCopy').click() },
     { label: 'Projetos salvos', run: openLoadModal },
+    { label: T('Histórico do projeto (linha do tempo)'), run: tlOpen },
+    { label: T('Salvar projeto'), run: saveDraftAsProject },
     { label: T('Ir para Importar'), run: wsActivateImport },
     { label: T('Buscar em arquivos (Ctrl+Shift+F)'), run: openSearchSide },
     { label: T('Ir para a tela inicial'), run: gotoHome },
@@ -7597,6 +7818,47 @@ await py.runPythonAsync(window.__PY_CODE);
     if (e.key === 'Enter'){ clearTimeout(ssTimer); renderSearchResults(); }
   });
   document.getElementById('ssCase').addEventListener('change', renderSearchResults);
+  const ssReplInput = document.getElementById('ssReplInput');
+  document.getElementById('ssReplOn').addEventListener('change', e => {
+    const on = e.target.checked;
+    document.getElementById('ssReplRow').classList.toggle('hidden', !on);
+    if (on) ssReplInput.focus();
+  });
+  ssReplInput.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); ssReplaceAll(); } });
+  document.getElementById('ssReplAll').addEventListener('click', ssReplaceAll);
+  function ssReplaceAll(){
+    if (!tree){ log(T('abra um projeto primeiro.'), 'warning'); return; }
+    const q = document.getElementById('ssInput').value.trim();
+    if (q.length < 2){ log(T('Digite pelo menos 2 caracteres.'), 'warning'); return; }
+    const rp = ssReplInput.value, cs = document.getElementById('ssCase').checked;
+    const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), cs ? 'g' : 'gi');
+    const changes = [];
+    let stuck = 0, total = 0;
+    aiAllFiles().forEach(f => {
+      const n = f.node;
+      if (!n || n.bin) return;
+      if (feDirtyId(n.id)){ stuck++; return; }
+      const src = nodeText(n) || '';
+      let count = 0;
+      const out = src.replace(re, () => { count++; return rp; });
+      if (count && out !== src){ changes.push({ n: n, out: out, count: count }); total += count; }
+    });
+    if (!changes.length){ log(T('nenhum resultado para substituir.'), 'warning'); return; }
+    pushHistory();
+    changes.forEach(c => {
+      histRecord(c.n.id, nodeText(c.n) || '', c.out);
+      c.n.content = c.out;
+      if (c.n.id === editingFileId){ feTa.value = c.out; feOriginal = c.out; delete feBuf[c.n.id]; feRefresh(); }
+      else delete feBuf[c.n.id];
+      diskSaveNode(c.n.id);
+    });
+    onTreeChanged();
+    const msg = T('substituído: ') + total + T(' ocorrência(s) em ') + changes.length + T(' arquivo(s). Desfaz com Ctrl+Z.');
+    tlSnap(msg);
+    log(msg, 'success');
+    if (stuck) log(stuck + T(' arquivo(s) com alterações não salvas não foram substituídos.'), 'warning');
+    renderSearchResults();
+  }
   document.getElementById('ssResults').addEventListener('click', e => {
     const el = e.target.closest('[data-ss-file]');
     if (!el) return;
