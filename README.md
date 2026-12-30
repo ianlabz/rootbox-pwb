@@ -8,7 +8,8 @@
 
 **Structure**
 - Paste an ASCII folder tree (or build it by hand), validate it, and generate the project.
-- Import a folder by dragging it in, or open a real folder from your computer and save straight to disk (Chrome/Edge). `Ctrl+S` writes the project to that folder.
+- Import a folder or a `.zip` file (drag it in, or use "Import .pwb/.zip" in the project list). A single top folder in the ZIP becomes the project name.
+- Open a real folder from your computer and save straight to disk (Chrome/Edge). `Ctrl+S` writes the project to that folder.
 - Export as ZIP or write the project to a folder. Images, fonts, audio and video are supported.
 - Projects save automatically in the browser (IndexedDB). Load, export (`.pwb`) or delete them from the project list.
 
@@ -26,6 +27,8 @@
 - Explain, fix or improve code, or generate a new file. You choose what is sent (open file, selection, last console error, project structure).
 - Works with Anthropic and any OpenAI-compatible API. Your key stays in your browser and goes straight to the provider.
 - Proposed changes are shown as a diff and only applied when you accept; `Ctrl+Z` undoes them.
+- After applying, Rootbox checks the syntax of every `.js` and `.json` file that changed and warns in the chat when a file does not compile.
+- Long answers cut by the provider length limit are continued automatically, so large files arrive complete.
 - **Focus mode**: puts the assistant to work over the code with the project tree beside it. Toggle it from the assistant header.
 
 **GitHub**
@@ -77,10 +80,10 @@ MIT — see [LICENSE](LICENSE). Includes [JSZip](https://stuk.github.io/jszip/) 
 
 **Rootbox** é uma bancada de projetos que roda inteira no navegador: monte uma estrutura de pastas, edite os arquivos e rode o resultado (HTML, JavaScript e Python) num preview isolado. É um único `index.html`, sem servidor e sem instalação.
 
-- **Estrutura:** cole uma árvore de pastas, valide, gere o projeto, importe arrastando uma pasta ou abra uma pasta real e salve direto nela (Chrome/Edge, com `Ctrl+S`). Exporte em ZIP. Os projetos são salvos automaticamente no navegador; carregue, exporte (`.pwb`) ou exclua na lista de projetos.
+- **Estrutura:** cole uma árvore de pastas, valide, gere o projeto, importe arrastando uma pasta ou um `.zip` (ou use "Importar .pwb/.zip" na lista de projetos) ou abra uma pasta real e salve direto nela (Chrome/Edge, com `Ctrl+S`). Exporte em ZIP. Os projetos são salvos automaticamente no navegador; carregue, exporte (`.pwb`) ou exclua na lista de projetos.
 - **Editor:** cores, autocompletar, abas, busca e substituição no arquivo aberto, busca e substituição no projeto todo (`Ctrl+Shift+F`), paleta de comandos, histórico de versões por arquivo com diferenças, desfazer com `Ctrl+Z` / refazer com `Ctrl+Y`. Histórico do projeto (linha do tempo): cada mudança importante guarda um retrato; veja o que mudou e restaure o projeto para aquele ponto.
 - **Versões:** salve versões nomeadas do projeto com data e contagem de pastas e arquivos; restaure, baixe em `.pwb` ou exclua.
-- **IA (`Ctrl+I`):** com a sua própria chave de API (Anthropic ou compatível com OpenAI); a chave fica só no navegador. As mudanças aparecem como diferenças e só são aplicadas quando você aceita. O **modo foco** deixa o assistente ao lado do código e da árvore do projeto.
+- **IA (`Ctrl+I`):** com a sua própria chave de API (Anthropic ou compatível com OpenAI); a chave fica só no navegador. As mudanças aparecem como diferenças e só são aplicadas quando você aceita. Depois de aplicar, o Rootbox confere a sintaxe dos arquivos `.js` e `.json` alterados e avisa no chat se algum não compila. Respostas cortadas pelo limite de tamanho são continuadas automaticamente. O **modo foco** deixa o assistente ao lado do código e da árvore do projeto.
 - **GitHub:** envie o projeto atual para um repositório ou puxe os arquivos de lá. Antes de puxar, você vê o que muda e escolhe substituir o projeto atual ou criar um projeto novo; a puxada pode ser cancelada. Desligue "Salvar como projeto" para abrir o repositório só para ver, sem criar projeto na lista. Puxar um repositório público não exige token; enviar exige. Token com 5000 pedidos por hora; sem token o GitHub permite 60.
 - **Backup:** exporte e importe projetos em arquivos `.pwb`.
 - **Rodar:** preview de HTML com seu CSS, JS, imagens e fontes; inspetor (clique no elemento e vá ao código); mock de API (`mock-api.json`); console de JS; Python; HTML rápido; tamanhos de tela prontos ou personalizados (largura × altura).

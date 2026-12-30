@@ -1705,7 +1705,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     </div>
     <div class="modal-body" id="loadProjectList"></div>
     <div class="modal-foot" style="display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--border)">
-      <button class="btn btn-sm" id="btnPwbImport" title="Importar um arquivo .pwb (backup de projetos)">Importar .pwb</button>
+      <button class="btn btn-sm" id="btnPwbImport" title="Importar um arquivo .pwb (backup de projetos) ou .zip">Importar .pwb/.zip</button>
       <button class="btn btn-sm" id="btnPwbExportAll" title="Baixar todos os projetos salvos em um arquivo .pwb">Exportar tudo (.pwb)</button>
       <button class="btn btn-sm" id="btnGhLoad" title="GitHub: enviar ou puxar o projeto atual" style="margin-left:auto">GitHub…</button>
     </div>
@@ -2061,7 +2061,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     "ocorrência(s) em": "occurrence(s) in",
     " arquivo(s). Desfaz com Ctrl+Z.": " file(s). Ctrl+Z undoes it.",
     "nenhum resultado para substituir.": "no results to replace.",
-    " arquivo(s) com alterações não salvas não foram substituídos.": " file(s) with unsaved changes were not replaced."
+    " arquivo(s) com alterações não salvas não foram substituídos.": " file(s) with unsaved changes were not replaced.",
+    "Importar um arquivo .pwb (backup de projetos) ou .zip": "Import a .pwb (project backup) or .zip file",
+    "Importar .pwb/.zip": "Import .pwb/.zip",
+    "Importar arquivo .pwb ou .zip": "Import .pwb or .zip file",
+    "arquivo ZIP inválido:": "invalid ZIP file:",
+    "o arquivo ZIP é grande demais.": "the ZIP file is too large.",
+    "o ZIP não tem arquivos.": "the ZIP has no files."
   });
   const INJ_EN = [["sem mock para ", "no mock for "], [" (clique em API para criar o mock-api.json)", " (click API to create mock-api.json)"], ["[api] erro no mock: ", "[api] mock error: "], ["Promise rejeitada: ", "Promise rejected: "], ["não consegui carregar o Python (Pyodide). Ele precisa de internet na primeira vez.", "couldn't load Python (Pyodide). It needs internet the first time."], ["carregando o Python (Pyodide)... na primeira vez são uns 10 MB", "loading Python (Pyodide)... about 10 MB the first time"], [" pronto.", " ready."]];
   let LANG = 'en';
@@ -5685,8 +5691,34 @@ await py.runPythonAsync(window.__PY_CODE);
   document.getElementById('pwbInput').addEventListener('change', async e => {
     const f = e.target.files && e.target.files[0];
     e.target.value = '';
-    if (f) await pwbImport(f);
+    if (!f) return;
+    if (/\.zip$/i.test(f.name)) await zipImport(f); else await pwbImport(f);
   });
+  async function zipImport(file){
+    if (typeof JSZip === 'undefined'){ log(T('a biblioteca JSZip não carregou.'), 'error'); return; }
+    let zip;
+    try { zip = await JSZip.loadAsync(file); } catch (err){ log(T('arquivo ZIP inválido: ') + err.message, 'error'); return; }
+    const names = Object.keys(zip.files);
+    if (names.length > PWB_MAX_ENTRIES){ log(T('o arquivo ZIP é grande demais.'), 'error'); return; }
+    const list = [];
+    for (const name of names){
+      const zf = zip.files[name];
+      if (!zf || zf.dir) continue;
+      const clean = name.replace(/^\.?\//, '');
+      const segs = clean.split('/');
+      if (!clean || segs[0] === '__MACOSX' || DROP_IGNORE.has(segs[segs.length - 1])) continue;
+      const sz = zf._data && zf._data.uncompressedSize;
+      if (sz && sz > ASSET_FILE_MAX){ list.push({ rel: clean, huge: true, get: () => Promise.resolve(new File([], segs[segs.length - 1])) }); continue; }
+      list.push({ rel: clean, get: async () => {
+        const b64 = await zf.async('base64');
+        const bin = atob(b64), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        return new File([u8], segs[segs.length - 1]);
+      } });
+    }
+    if (!list.length){ log(T('o ZIP não tem arquivos.'), 'warning'); return; }
+    await importList(list, { count: 0, skipped: 0, capped: false });
+  }
   document.getElementById('btnPwbExportAll').addEventListener('click', exportPwbAll);
   document.getElementById('btnGhLoad').addEventListener('click', () => { closeLoadModal(); ghOpen(); });
 
@@ -6335,7 +6367,9 @@ await py.runPythonAsync(window.__PY_CODE);
     const node = aiSel && findNode(aiSel.id);
     const fileNode = node && node.type === 'file' ? node : null;
     if (aiEl('aiCtxFile').checked && fileNode){
-      parts.push('<arquivo nome="' + fileNode.name + '">\n' + aiClip(aiNodeText(fileNode), 60000) + '\n</arquivo>');
+      const full = aiNodeText(fileNode);
+      parts.push('<arquivo nome="' + fileNode.name + '">\n' + aiClip(full, 60000) + '\n</arquivo>');
+      if (full.length > 60000) parts.push('<aviso>O arquivo ' + fileNode.name + ' tem ' + full.length + ' caracteres; só os primeiros 60000 foram enviados. Não reescreva o arquivo todo com base nesse trecho cortado.</aviso>');
       meta.id = fileNode.id; meta.usedFile = true;
     }
     if (aiEl('aiCtxSel').checked && fileNode && aiSel.text){
@@ -6405,6 +6439,9 @@ await py.runPythonAsync(window.__PY_CODE);
       'For several files or a whole feature, put all operations in the same rootbox block. ' +
       'The JSON must be valid: escape newlines as \\n and double quotes as \\" inside content strings, and never put a line that is only three backticks inside content. ' +
       'When you change a file that was given in the context, return the complete new content in the write operation, not a diff. ' +
+      'If your answer is cut off by the output length limit, you will be asked to continue exactly where you stopped: just keep writing the JSON without repeating or reopening the block. ' +
+      'When a file is very large, prefer splitting the code into smaller files (for example modules of up to about 300 lines) instead of one huge file. ' +
+      'If an <aviso> says the file content was clipped, do not rewrite the whole file from the clipped text: ask the user to select the relevant part or work on a smaller piece. ' +
       'For small code answers that the user must apply by hand, use a normal fenced block with the language tag instead.';
   }
   async function aiRequest(cfg, system, history, user, onDelta, signal, maxTokens){
@@ -6435,10 +6472,11 @@ await py.runPythonAsync(window.__PY_CODE);
       const j = await r.json();
       const t = anth ? (j.content && j.content[0] && j.content[0].text) : (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content);
       if (t) onDelta(t);
-      return;
+      const cut = anth ? j.stop_reason === 'max_tokens' : !!(j.choices && j.choices[0] && j.choices[0].finish_reason === 'length');
+      return { truncated: !!cut };
     }
     const rd = r.body.getReader(), dec = new TextDecoder();
-    let buf = '';
+    let buf = '', cut = false;
     for (;;){
       const chunk = await rd.read();
       if (chunk.done) break;
@@ -6453,10 +6491,17 @@ await py.runPythonAsync(window.__PY_CODE);
         let o = null;
         try { o = JSON.parse(data); } catch (err){ continue; }
         if (o.error) throw new Error(typeof o.error === 'string' ? o.error : (o.error.message || 'provider error'));
-        if (anth){ if (o.type === 'content_block_delta' && o.delta && typeof o.delta.text === 'string') onDelta(o.delta.text); }
-        else { const ch = o.choices && o.choices[0], t = ch && ch.delta && ch.delta.content; if (t) onDelta(t); }
+        if (anth){
+          if (o.type === 'content_block_delta' && o.delta && typeof o.delta.text === 'string') onDelta(o.delta.text);
+          else if (o.type === 'message_delta' && o.delta && o.delta.stop_reason === 'max_tokens') cut = true;
+        } else {
+          const ch = o.choices && o.choices[0], t = ch && ch.delta && ch.delta.content;
+          if (t) onDelta(t);
+          if (ch && ch.finish_reason === 'length') cut = true;
+        }
       }
     }
+    return { truncated: cut };
   }
   function aiGuessName(lang){
     const m = { js: 'script.js', javascript: 'script.js', html: 'index.html', css: 'style.css', py: 'main.py', python: 'main.py', json: 'data.json', md: 'README.md', ts: 'index.ts' };
@@ -6677,6 +6722,45 @@ await py.runPythonAsync(window.__PY_CODE);
     aiPendingPlan = plan;
     aiEl('aiDiffOv').classList.add('open');
   }
+  function aiSyntaxErr(text, name){
+    const nm = String(name || '').toLowerCase();
+    if (/\.json$/.test(nm)){ try { JSON.parse(text); return ''; } catch (err){ return String((err && err.message) || err); } }
+    if (/\.(m?js|cjs)$/.test(nm)){
+      try { new Function(text); return ''; }
+      catch (err){
+        const m = String((err && err.message) || err);
+        /* sintaxe de módulo (import/export/top-level await) não dá para conferir fora de um módulo */
+        if (/import statement|Unexpected token 'export'|import\.meta|await is only valid|Unexpected reserved word 'import'/i.test(m)) return '';
+        return m;
+      }
+    }
+    return null;
+  }
+  function aiCheckSyntax(plan){
+    const out = [];
+    plan.forEach(op => {
+      let kind;
+      try { kind = aiPlanKind(op); } catch (err){ return; }
+      if (kind !== 'create' && kind !== 'modify') return;
+      let r;
+      try { r = aiFindByParts(pathParts(op.path)); } catch (err){ return; }
+      if (!r.node || r.node.type !== 'file' || r.node.bin) return;
+      const e = aiSyntaxErr(aiNodeText(r.node), r.node.name);
+      if (e) out.push({ path: op.path.replace(/\\/g, '/'), msg: e });
+    });
+    return out;
+  }
+  function aiSyntaxWarn(issues){
+    if (!issues.length) return;
+    const w = aiL('Atenção: erro de sintaxe em ', 'Warning: syntax error in ') + issues.map(x => x.path + ' (' + x.msg + ')').join('; ') + '. ' +
+      aiL('A IA aplicou o arquivo, mas ele não compila. Peça a correção (Ctrl+Z desfaz).', 'The AI applied the file, but it does not compile. Ask for a fix (Ctrl+Z undoes it).');
+    aiMsg(w, 'error'); log(w, 'error');
+    try {
+      const out = aiEl('aiOut'), d = document.createElement('div');
+      d.className = 'ai-text'; d.style.color = 'var(--red)'; d.textContent = '⚠ ' + w;
+      out.appendChild(d); aiScroll(false);
+    } catch (err){}
+  }
   function aiApplyPlan(plan){
     plan = Array.isArray(plan) ? plan : aiPendingPlan;
     aiEl('aiDiffOv').classList.remove('open');
@@ -6745,6 +6829,7 @@ await py.runPythonAsync(window.__PY_CODE);
       const msg = aiL('Alterações aplicadas: ', 'Changes applied: ') + (bits.join(', ') || aiL('nada mudou', 'nothing changed')) + '. ' + aiL('Use Desfazer (Ctrl+Z) para voltar.', 'Use Undo (Ctrl+Z) to go back.');
       aiMsg(msg, 'success');
       log(msg, 'success');
+      aiSyntaxWarn(aiCheckSyntax(plan));
       return true;
     } catch (err){
       tree = snap ? JSON.parse(snap) : null;
@@ -6882,15 +6967,29 @@ await py.runPythonAsync(window.__PY_CODE);
     const hist = aiConv.slice(-8);
     const onDelta = d => { aiText += d; if (!aiRaf) aiRaf = requestAnimationFrame(() => aiRender(false)); };
     try {
-      await aiRequest(cfg, aiSystem(), hist, userMsg, onDelta, aiAbort.signal);
+      let res = await aiRequest(cfg, aiSystem(), hist, userMsg, onDelta, aiAbort.signal);
       aiConv.push({ role: 'user', content: (refsText ? refsText + '\n\n' : '') + prompt }, { role: 'assistant', content: aiText });
       while (aiConv.length > 12) aiConv.shift();
       if (!aiAbort.signal.aborted && aiWantsChange(prompt) && !/```/.test(aiText)){
         aiText = '';
         aiStatus(aiL('a IA não alterou arquivos; pedindo de novo...', 'the AI changed no files; asking again...'));
-        await aiRequest(cfg, aiSystem(), aiConv.slice(-8), 'Your previous answer contained no rootbox fenced block, so nothing changed in the project. If the request needs a file change, answer now with ONE rootbox fenced block containing the JSON array of operations (write, delete, mkdir) with the complete file contents. Do not reply with text only.', onDelta, aiAbort.signal);
+        res = await aiRequest(cfg, aiSystem(), aiConv.slice(-8), 'Your previous answer contained no rootbox fenced block, so nothing changed in the project. If the request needs a file change, answer now with ONE rootbox fenced block containing the JSON array of operations (write, delete, mkdir) with the complete file contents. Do not reply with text only.', onDelta, aiAbort.signal);
         aiConv.push({ role: 'assistant', content: aiText });
         while (aiConv.length > 12) aiConv.shift();
+      }
+      let part = 1;
+      while (res && res.truncated && !aiAbort.signal.aborted && part < 4){
+        part++;
+        aiStatus(aiL('resposta cortada pelo limite; pedindo a parte ' + part + '…', 'answer cut by the limit; asking for part ' + part + '…'));
+        const before = aiText.length;
+        const contMsg = 'Your previous answer was cut off by the output length limit. Continue exactly where you stopped, starting with the very next character. Do not repeat anything, do not add explanations and do not open a new code fence.';
+        res = await aiRequest(cfg, aiSystem(), aiConv.slice(-8), contMsg, onDelta, aiAbort.signal);
+        aiConv.push({ role: 'user', content: contMsg }, { role: 'assistant', content: aiText.slice(before) });
+        while (aiConv.length > 12) aiConv.shift();
+      }
+      if (res && res.truncated && !aiAbort.signal.aborted){
+        const w = aiL('A resposta da IA atingiu o limite de tamanho e ficou incompleta. Peça para dividir o trabalho em arquivos ou partes menores.', 'The AI answer hit the size limit and is incomplete. Ask it to split the work into smaller files or parts.');
+        aiMsg(w, 'warning'); log(w, 'warning');
       }
       aiStopTimer();
       aiStatus(T('pronto.'));
@@ -6968,6 +7067,11 @@ await py.runPythonAsync(window.__PY_CODE);
       aiEl('aiNewName').value = '';
       const m = aiL('Arquivo criado: ', 'File created: ') + parts.join('/');
       aiMsg(m, 'success'); log(T('adicionado: ') + parts.join('/'), 'success');
+      const nn = aiFindByParts(parts);
+      if (nn.node && nn.node.type === 'file'){
+        const se = aiSyntaxErr(code.replace(/\n$/, '') + '\n', parts[parts.length - 1]);
+        if (se) aiSyntaxWarn([{ path: parts.join('/'), msg: se }]);
+      }
     } catch (err){
       const m = aiL('Novo arquivo: ', 'New file: ') + err.message;
       aiMsg(m, 'error'); log(T('nome inválido: ') + err.message, 'error');
@@ -7420,7 +7524,10 @@ await py.runPythonAsync(window.__PY_CODE);
     if (aiDropHint) aiDropHint.classList.add('hidden');
     if (overAi(e)){ await aiDropFiles(e); return; }
     if (quickIsOpen()){ log(T('feche o HTML rápido para importar.'), 'warning'); return; }
-    const pwbFile = Array.from(e.dataTransfer.files || []).find(f => /\.pwb$/i.test(f.name));
+    const dropFiles = Array.from(e.dataTransfer.files || []);
+    const zipFile = dropFiles.find(f => /\.zip$/i.test(f.name));
+    if (zipFile){ zipImport(zipFile); return; }
+    const pwbFile = dropFiles.find(f => /\.pwb$/i.test(f.name));
     if (pwbFile){ pwbImport(pwbFile); return; }
     const items = Array.from(e.dataTransfer.items || []).filter(i => i.kind === 'file').map(i => ({
       h: i.getAsFileSystemHandle ? i.getAsFileSystemHandle() : null,
@@ -7471,7 +7578,7 @@ await py.runPythonAsync(window.__PY_CODE);
     { label: T('Exportar projeto atual (.pwb)'), run: exportPwbCurrent },
     { label: T('GitHub: enviar ou puxar o projeto'), run: ghOpen },
     { label: T('Assistente de IA (Ctrl+I)'), run: aiOpenPanel },
-    { label: T('Importar arquivo .pwb'), run: () => document.getElementById('pwbInput').click() },
+    { label: T('Importar arquivo .pwb ou .zip'), run: () => document.getElementById('pwbInput').click() },
     { label: T('Desconectar da pasta do disco'), run: diskDisconnect },
     { label: T('Importar pasta do computador'), run: () => document.getElementById('importInput').click() },
     { label: 'Validar estrutura', run: () => runValidation(false) },
