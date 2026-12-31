@@ -716,6 +716,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     .quick-view { flex: 1; min-height: 0; position: relative; }
     #quickFrame { width: 100%; height: 100%; border: none; background: #fff; }
     .quick-err { position: absolute; left: 0; right: 0; bottom: 0; max-height: 35%; overflow: auto; padding: 6px 12px; background: #2d1f1f; color: #f44747; font: 12px/1.5 var(--mono); white-space: pre-wrap; }
+    .quick-save { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 14px; background: var(--bg-sidebar); border-bottom: 1px solid #1a1a1a; font: 12px var(--mono); color: var(--text); }
+    .quick-save input { flex: 1; min-width: 160px; }
+    .console-log .log-line.has-loc { cursor: pointer; }
+    .console-log .log-line.has-loc:hover { background: rgba(255, 255, 255, 0.05); }
+    .console-log .log-line.has-loc .log-msg { text-decoration: underline dotted; text-underline-offset: 2px; }
     @media (max-width: 700px) { .quick-overlay { padding: 0; } }
     .run-window { position: relative; }
     .run-rules { position: absolute; left: 8px; bottom: 8px; z-index: 2; max-width: calc(100% - 16px); max-height: 40%; overflow: auto; background: var(--bg-sidebar); border: 1px solid var(--border-light); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); font: 11.5px var(--mono); }
@@ -1509,6 +1514,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           Console
         </span>
         <div class="console-actions" style="display:flex;gap:4px;">
+          <button class="btn btn-sm" id="btnFixErr" title="Manda o último erro do console para o assistente de IA">Corrigir com IA</button>
           <button class="icon-btn" id="btnZip" title="Baixar ZIP">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4"></rect><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"></path><path d="M10 12h4"></path></svg>
           </button>
@@ -1585,6 +1591,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
           <option value="openai">OpenAI (ChatGPT)</option>
           <option value="gemini">Google Gemini (compatível com OpenAI)</option>
           <option value="openrouter">OpenRouter (várias IAs)</option>
+          <option value="groq">Groq (compatível com OpenAI)</option>
+          <option value="ollama">Ollama (local)</option>
+          <option value="lmstudio">LM Studio (local)</option>
           <option value="compat">Outro provedor compatível com OpenAI</option>
         </select>
       </label>
@@ -1663,12 +1672,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       </div>
       <div class="quick-actions">
         <button class="btn btn-sm" id="quickPaste" title="Colar da área de transferência e rodar">Colar e rodar</button>
+        <button class="btn btn-sm" id="quickSaveFile" title="Salvar no projeto atual">→ Arquivo</button>
+        <button class="btn btn-sm" id="quickSaveProj" title="Salvar como um projeto novo">→ Projeto</button>
         <button class="btn btn-sm primary" id="quickRun" title="Rodar (Ctrl+Enter)">▶ Rodar</button>
         <button class="btn btn-sm" id="quickClear">Limpar</button>
         <button class="icon-btn" id="quickClose" title="Fechar (Esc)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
+    </div>
+    <div class="quick-save hidden" id="quickSaveRow">
+      <span id="quickSaveLabel"></span>
+      <input type="text" id="quickSaveName" autocomplete="off" spellcheck="false">
+      <button class="btn btn-sm primary" id="quickSaveOk">Salvar</button>
+      <button class="btn btn-sm" id="quickSaveCancel">Cancelar</button>
     </div>
     <textarea id="quickCode" spellcheck="false" wrap="off" placeholder="Cole aqui o seu HTML (pode ter &lt;style&gt; e &lt;script&gt;) e toque em Rodar."></textarea>
     <div class="quick-view hidden" id="quickView">
@@ -2076,6 +2093,33 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     LANG = (sv === 'pt' || sv === 'en') ? sv : (/^pt/i.test(navigator.language || '') ? 'pt' : 'en');
   } catch (err){}
   document.documentElement.lang = LANG === 'pt' ? 'pt-BR' : 'en';
+  Object.assign(I18N_EN, {
+    "Corrigir com IA": "Fix with AI",
+    "Manda o último erro do console para o assistente de IA": "Send the last console error to the AI assistant",
+    "Abrir o arquivo na linha": "Open the file at that line",
+    "arquivo do erro não encontrado:": "error file not found:",
+    "nenhum erro no console para corrigir.": "no console error to fix.",
+    "abra ou crie um projeto para salvar o HTML rápido como arquivo.": "open or create a project to save the quick HTML as a file.",
+    "Arquivo no projeto (caminho):": "File in the project (path):",
+    "Nome do novo projeto:": "New project name:",
+    "→ Arquivo": "→ File",
+    "→ Projeto": "→ Project",
+    "Salvar no projeto atual": "Save into the current project",
+    "Salvar como um projeto novo": "Save as a new project",
+    "substituir arquivo": "replace file",
+    "HTML rápido salvo em": "Quick HTML saved to",
+    "Já existe o arquivo \"": "The file \"",
+    "\". Substituir?": "\" already exists. Replace?",
+    "Já existe um projeto chamado \"": "A project named \"",
+    "Já existe uma pasta com esse nome:": "A folder with that name already exists:",
+    "nome inválido:": "invalid name:",
+    "projeto criado do HTML rápido": "project created from quick HTML",
+    "\" criado do HTML rápido.": "\" created from quick HTML.",
+    "não foi possível salvar no disco:": "couldn't save to disk:",
+    "Usa a API da Groq, no formato compatível com OpenAI. Exemplo de modelo: llama-3.3-70b-versatile.": "Uses the Groq API, in the OpenAI-compatible format. Example model: llama-3.3-70b-versatile.",
+    "Roda modelos locais com o Ollama. Deixe a chave vazia. Exemplo de modelo: llama3.2. Pode ser preciso liberar a origem com OLLAMA_ORIGINS=* no Ollama.": "Runs local models with Ollama. Leave the key empty. Example model: llama3.2. You may need to allow the origin with OLLAMA_ORIGINS=* in Ollama.",
+    "Roda modelos locais no LM Studio (servidor local). Deixe a chave vazia. O nome do modelo pode ser qualquer um aceito pelo LM Studio.": "Runs local models in LM Studio (local server). Leave the key empty. The model name can be anything LM Studio accepts."
+  });
   function T(s){
     if (LANG !== 'en' || typeof s !== 'string') return s;
     const v = I18N_EN[s];
@@ -2396,17 +2440,41 @@ https://github.com/nodeca/pako/blob/main/LICENSE
      LOG
   ═══════════════════════════════════════════════════════ */
   const consoleLogEl = document.getElementById('consoleLog');
-  function log(msg, type){
+  function log(msg, type, loc){
     type = type || 'info';
     const time = new Date().toLocaleTimeString('pt-BR', { hour12: false });
     const line = document.createElement('div');
     line.className = 'log-line ' + type;
     line.innerHTML = '<span class="log-time">[' + time + ']</span><span class="log-tag">' + type.toUpperCase() + '</span><span class="log-msg"></span>';
     line.querySelector('.log-msg').textContent = msg;
+    if (loc && loc.path){
+      line.classList.add('has-loc');
+      line.dataset.path = loc.path; line.dataset.line = String(loc.line || 1); line.dataset.col = String(loc.col || 1);
+      line.title = T('Abrir o arquivo na linha') + ' (' + loc.path + ':' + loc.line + ')';
+    }
     consoleLogEl.appendChild(line);
     consoleLogEl.scrollTop = consoleLogEl.scrollHeight;
     document.getElementById('statusLine').textContent = String(msg).replace(/\s+/g, ' ').slice(0, 140);
   }
+  consoleLogEl.addEventListener('click', e => {
+    const l = e.target.closest('.log-line.has-loc');
+    if (!l) return;
+    const sel = window.getSelection ? window.getSelection() : null;
+    if (sel && String(sel).trim()) return;
+    openFileAt(l.dataset.path, +l.dataset.line, +l.dataset.col);
+  });
+  document.getElementById('btnFixErr').addEventListener('click', () => {
+    if (!aiLastErr){ log(T('nenhum erro no console para corrigir.'), 'warning'); return; }
+    if (!aiIsOpen()) aiOpenPanel();
+    if (!aiEl('aiSettings').classList.contains('hidden')){
+      aiMsg(aiL('Configure a chave e o modelo antes de pedir a correção.', 'Set the key and model before asking for the fix.'), 'info');
+      return;
+    }
+    aiEl('aiCtxErr').checked = true;
+    aiEl('aiPrompt').value = aiL('Explique e corrija este erro do console. Devolva os arquivos completos que mudaram.', 'Explain and fix this console error. Return the complete changed files.');
+    aiUpdateSize();
+    aiSend();
+  });
   document.getElementById('btnClearLog').addEventListener('click', () => { consoleLogEl.innerHTML = ''; });
   const btnCopyLog = document.getElementById('btnCopyLog');
   btnCopyLog.addEventListener('mousedown', e => e.preventDefault());
@@ -3105,6 +3173,27 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     wsRender();
     if (wsSplit) syncLiveToFile(node);
     feTa.focus();
+  }
+  function openFileAt(path, line, col){
+    const p = String(path || '').replace(/\\/g, '/').replace(/^\.?\//, '').toLowerCase();
+    const files = allFiles();
+    let f = files.find(x => x.path.toLowerCase() === p) || files.find(x => x.path.toLowerCase().endsWith('/' + p));
+    if (!f){ log(T('arquivo do erro não encontrado: ') + path, 'warning'); return false; }
+    const n = findNode(f.id);
+    if (!n || n.type !== 'file' || n.bin) return false;
+    openFileEditor(n.id);
+    const lines = feTa.value.split('\n');
+    const ln = Math.max(1, Math.min(+line || 1, lines.length));
+    let pos = 0;
+    for (let i = 0; i < ln - 1; i++) pos += lines[i].length + 1;
+    const c = Math.max(1, Math.min(+col || 1, (lines[ln - 1] || '').length + 1));
+    pos += c - 1;
+    feTa.focus();
+    feTa.setSelectionRange(pos, pos);
+    const lh = parseFloat(getComputedStyle(feTa).lineHeight) || 18;
+    feTa.scrollTop = Math.max(0, (ln - 1) * lh - feTa.clientHeight / 3);
+    feRefresh();
+    return true;
   }
   function closeFileEditor(){
     editingFileId = null;
@@ -4161,7 +4250,47 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   let runIsJs = false;
   let runScroll = null;
   let runInspect = false;
+  let runLineMap = [];
   const runLSMap = {};
+  function lineIndexer(str){
+    const nl = [];
+    for (let i = 0; i < str.length; i++) if (str.charCodeAt(i) === 10) nl.push(i);
+    return idx => {
+      let lo = 0, hi = nl.length;
+      while (lo < hi){ const mid = (lo + hi) >> 1; if (nl[mid] < idx) lo = mid + 1; else hi = mid; }
+      return lo + 1;
+    };
+  }
+  function unescAttr(s){ return String(s).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); }
+  function buildRunLineMap(full, entryPath, origInline){
+    const lineAt = lineIndexer(full), segs = [], re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+    let m, ii = 0;
+    while ((m = re.exec(full))){
+      const attrs = m[1], content = m[2];
+      if (/data-rb\b/i.test(attrs) || !content.trim()) continue;
+      if (content.indexOf('__run:1') >= 0 || content.indexOf('__RUN_MOCK') >= 0 || content.indexOf('__PY_CODE') >= 0) continue;
+      const openLen = m[0].indexOf('>') + 1;
+      const startLine = lineAt(m.index + openLen);
+      const endLine = startLine + content.split('\n').length - 1;
+      const sm = /data-src="([^"]*)"/i.exec(attrs);
+      let path, origLine = 1;
+      if (sm) path = unescAttr(sm[1]);
+      else {
+        const oi = origInline && origInline[ii++];
+        if (!oi) continue;
+        path = entryPath; origLine = oi.startLine;
+      }
+      segs.push({ from: startLine, to: endLine, offset: startLine - origLine, path: path });
+    }
+    return segs;
+  }
+  function mapRunLine(docLine){
+    for (let i = 0; i < runLineMap.length; i++){
+      const s = runLineMap[i];
+      if (docLine >= s.from && docLine <= s.to) return { path: s.path, line: Math.max(1, docLine - s.offset) };
+    }
+    return null;
+  }
   function bridge(){
     const J = o => JSON.stringify(o).replace(/</g, '\\u003c');
     const ls = runLSMap[tree ? tree.name : ''];
@@ -4222,7 +4351,18 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     };
     const dirOf = n => { const f = files.find(x => x.id === n.id); return f ? f.path.split('/').slice(0, -1).join('/') : ''; };
     const cssUrls = (css, d) => css.replace(/url\(\s*(["']?)([^"')]+?)\1\s*\)/g, (m, q, ref) => { const u = asset(ref.trim(), d); return u ? 'url("' + u + '")' : m; });
-    let html = nodeText(entry);
+    const origText = nodeText(entry);
+    const origInline = [];
+    {
+      const re0 = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi, li0 = lineIndexer(origText);
+      let m0;
+      while ((m0 = re0.exec(origText))){
+        if (/\bsrc\s*=/i.test(m0[1]) || !m0[2].trim()) continue;
+        const openLen0 = m0[0].indexOf('>') + 1;
+        origInline.push({ startLine: li0(m0.index + openLen0) });
+      }
+    }
+    let html = origText;
     if (runInspect) html = annotateSrc(html);
     html = html.replace(/<link\b[^>]*>/gi, tag => {
       if (!/rel=["']?stylesheet/i.test(tag)){
@@ -4235,12 +4375,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     });
     html = html.replace(/<script\b([^>]*?)\bsrc=["']([^"']+)["']([^>]*)>\s*<\/script>/gi, (all, a, src, b) => {
       const n = get(src);
-      return n ? '<script' + a + b + '>\n' + nodeText(n).replace(/<\/script/gi, '<\\/script') + '\n<\/script>' : all;
+      if (!n) return all;
+      const nf = files.find(x => x.id === n.id);
+      return '<script data-src="' + escapeHtml(nf ? nf.path : src) + '"' + a + b + '>' + nodeText(n).replace(/<\/script/gi, '<\\/script') + '<\/script>';
     });
     html = cssUrls(html, dir);
     html = html.replace(/(\b(?:src|poster|data-src)\s*=\s*)(["'])([^"']+)\2/gi, (m, pre, q, ref) => { const u = asset(ref, dir); return u ? pre + q + u + q : m; });
     html = rewriteNav(html);
-    return injectInto(html, bridge());
+    const full = injectInto(html, bridge().replace(/<script>/g, '<script data-rb="1">'));
+    runLineMap = buildRunLineMap(full, self ? self.path : '', origInline);
+    return full;
   }
   function renderRun(quiet){
     const entry = runEntryId && findNode(runEntryId);
@@ -4295,9 +4439,12 @@ i.onkeydown=function(e){if(e.key==='ArrowUp'&&p>0){p--;i.value=h[p];e.preventDef
     else if (/\bprocess\.(env|argv|cwd)\b/.test(code)) why = T(T('usa process'));
     else if (/^\s*(import\s[^'"\n]*from\s|export\s+(default|const|function|class|async))/m.test(code)) why = T('usa import/export (módulo)');
     if (why) code = 'console.warn(' + JSON.stringify(T('Este arquivo parece ser código de servidor (Node.js): ') + why + T('. Ele não roda no navegador. Para testar a tela que depende dele, use o botão API no preview e preencha o mock-api.json.')) + ');';
-    return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + CONSOLE_CSS + '</style></head><body><div id="o"></div>' +
+    const ep = self ? self.path : (entry ? entry.name : '');
+    const doc = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' + CONSOLE_CSS + '</style></head><body><div id="o"></div>' +
       '<form id="f"><span>&gt;</span><input id="i" autocomplete="off" spellcheck="false" placeholder="digite JS e Enter"></form>' +
-      '<script>window.__RUN_MOCK=' + J(loadMocks()) + ';' + (ls ? 'window.__RUN_LS=' + J(ls) + ';' : '') + SHIM + MOCK + KEYFWD + CONSOLE_JS + '<\/script><script>\n' + code.replace(/<\/script/gi, '<\\/script') + '\n<\/script></body></html>';
+      '<script data-rb="1">window.__RUN_MOCK=' + J(loadMocks()) + ';' + (ls ? 'window.__RUN_LS=' + J(ls) + ';' : '') + SHIM + MOCK + KEYFWD + CONSOLE_JS + '<\/script><script data-src="' + escapeHtml(ep) + '">' + code.replace(/<\/script/gi, '<\\/script') + '<\/script></body></html>';
+    runLineMap = buildRunLineMap(doc, ep, null);
+    return doc;
   }
   function runDoc(entry){ return runIsJs ? (runLang === 'py' ? buildPyRunner(nodeText(entry)) : buildJsRunner(nodeText(entry), entry)) : buildRunHtml(entry); }
   function runJs(n, dock){
@@ -4337,6 +4484,7 @@ await py.runPythonAsync(window.__PY_CODE);
 })();`;
   const PY_BOOT = L10(PY_BOOT_PT);
   function buildPyRunner(code){
+    runLineMap = [];
     const J = o => JSON.stringify(o).replace(/</g, '\\u003c');
     const files = {};
     allFiles().forEach(f => { if (/\.(py|json|csv|txt|md)$/i.test(f.name)) files[f.path] = nodeText(findNode(f.id)); });
@@ -4722,7 +4870,16 @@ await py.runPythonAsync(window.__PY_CODE);
     if (d.t === 'key'){ fwdKey(d); return; }
     if (d.t === 'ls'){ runLSMap[tree ? tree.name : ''] = d.d; return; }
     if (d.t === 'pick'){ onPick(d); return; }
-    log('[run] ' + d.m, d.t === 'error' ? 'error' : d.t === 'warn' ? 'warning' : 'info');
+    let shown = String(d.m), loc = null;
+    if (d.t === 'error'){
+      const mm = /^([\s\S]*?) \((\d+):(\d+)\)$/.exec(shown);
+      const hit = mm && mapRunLine(+mm[2]);
+      if (hit){
+        loc = { path: hit.path, line: hit.line, col: +mm[3] };
+        shown = mm[1] + ' (' + hit.path + ':' + hit.line + ':' + mm[3] + ')';
+      }
+    }
+    log('[run] ' + shown, d.t === 'error' ? 'error' : d.t === 'warn' ? 'warning' : 'info', loc);
   });
   document.getElementById('btnRunFromEditor').addEventListener('click', () => runAny(editingFileId));
   document.getElementById('focusRun').addEventListener('click', () => runFocus(false));
@@ -4758,9 +4915,11 @@ await py.runPythonAsync(window.__PY_CODE);
     try { if (!quickCode.value) quickCode.value = localStorage.getItem(QUICK_KEY) || ''; } catch (err){}
     quickOverlay.classList.add('open');
     quickTab('code');
+    document.getElementById('quickSaveRow').classList.add('hidden');
+    quickSaveKind = '';
     quickCode.focus();
   }
-  function quickClose(){ quickOverlay.classList.remove('open'); quickFrame.srcdoc = ''; }
+  function quickClose(){ quickOverlay.classList.remove('open'); quickFrame.srcdoc = ''; document.getElementById('quickSaveRow').classList.add('hidden'); quickSaveKind = ''; }
   function quickRun(){
     const h = quickCode.value;
     try { localStorage.setItem(QUICK_KEY, h); } catch (err){}
@@ -4783,6 +4942,96 @@ await py.runPythonAsync(window.__PY_CODE);
       quickCode.focus();
     }
   }
+  let quickSaveKind = '';
+  function quickSaveStart(kind){
+    if (!quickCode.value.trim()){ quickTab('code'); quickCode.focus(); return; }
+    if (kind === 'file' && !tree){ log(T('abra ou crie um projeto para salvar o HTML rápido como arquivo.'), 'warning'); return; }
+    quickSaveKind = kind;
+    document.getElementById('quickSaveLabel').textContent = kind === 'file' ? T('Arquivo no projeto (caminho):') : T('Nome do novo projeto:');
+    const inp = document.getElementById('quickSaveName');
+    inp.value = kind === 'file' ? 'index.html' : 'html-rapido';
+    document.getElementById('quickSaveRow').classList.remove('hidden');
+    inp.focus(); inp.select();
+  }
+  function quickSaveCancel(){
+    document.getElementById('quickSaveRow').classList.add('hidden');
+    quickSaveKind = '';
+    quickCode.focus();
+  }
+  async function quickSaveOk(){
+    const kind = quickSaveKind, inp = document.getElementById('quickSaveName');
+    const v = inp.value.trim();
+    if (!kind) return;
+    if (!v){ inp.focus(); return; }
+    const html = quickCode.value;
+    if (kind === 'file'){
+      if (!tree){ quickSaveCancel(); log(T('abra ou crie um projeto para salvar o HTML rápido como arquivo.'), 'warning'); return; }
+      let parts;
+      try { parts = pathParts(v); } catch (err){ log(T('nome inválido: ') + err.message, 'warning'); inp.focus(); return; }
+      const r = aiFindByParts(parts);
+      if (r.node && r.node.type === 'folder'){ log(T('Já existe uma pasta com esse nome: ') + parts.join('/'), 'warning'); inp.focus(); return; }
+      if (r.node && r.node.type === 'file'){
+        const ok = await customConfirm(T('Já existe o arquivo "') + parts.join('/') + T('". Substituir?'), T('substituir arquivo'));
+        if (!ok){ inp.focus(); return; }
+      }
+      let cur = tree;
+      for (let i = 0; i < parts.length - 1; i++){
+        let d = cur.children.find(c => c.type === 'folder' && c.name.toLowerCase() === parts[i].toLowerCase());
+        if (!d){ pushHistory(); d = makeNode(parts[i], 'folder'); cur.children.push(d); }
+        cur = d;
+      }
+      const nm = parts[parts.length - 1];
+      const ex = cur.children.find(c => c.name.toLowerCase() === nm.toLowerCase());
+      let target;
+      if (ex && ex.type === 'file'){ setNodeText(ex, html); target = ex; }
+      else {
+        pushHistory();
+        target = makeNode(nm, 'file', html);
+        cur.children.push(target);
+        onTreeChanged();
+      }
+      const dp = (feNodePath(cur.id).join('/') + '/' + nm).replace(/^\/+/, '');
+      if (diskActive()) diskWrite(dp, html).catch(err => log(T('não foi possível salvar no disco: ') + err.message, 'error'));
+      tlSnap(T('HTML rápido salvo em ') + parts.join('/'));
+      quickSaveCancel(); quickClose();
+      log(T('HTML rápido salvo em ') + parts.join('/'), 'success');
+      openFileEditor(target.id);
+      return;
+    }
+    if (kind === 'project'){
+      const name = v.replace(/[\\/]+/g, '-');
+      const all = loadAllProjects();
+      const existing = Object.values(all).find(p => p.name === name);
+      if (existing){
+        const ok = await customConfirm(T('Já existe um projeto chamado "') + name + T('". Substituir?'), T('projeto já existe'));
+        if (!ok){ inp.focus(); return; }
+      }
+      pushHistory();
+      const root = makeNode(name, 'folder');
+      root.children.push(makeNode('index.html', 'file', html));
+      tree = root;
+      currentProjectId = existing ? existing.id : null;
+      draftMode = false;
+      document.getElementById('projectNameInput').value = name;
+      const ta = document.getElementById('estruturaInput');
+      if (ta) ta.value = renderAsciiText(tree);
+      onTreeChanged();
+      tlSnap(T('projeto criado do HTML rápido'));
+      quickSaveCancel(); quickClose();
+      log(T('projeto "') + name + T('" criado do HTML rápido.'), 'success');
+      openFileEditor(root.children[0].id);
+      return;
+    }
+    quickSaveCancel();
+  }
+  document.getElementById('quickSaveFile').addEventListener('click', () => quickSaveStart('file'));
+  document.getElementById('quickSaveProj').addEventListener('click', () => quickSaveStart('project'));
+  document.getElementById('quickSaveOk').addEventListener('click', quickSaveOk);
+  document.getElementById('quickSaveCancel').addEventListener('click', quickSaveCancel);
+  document.getElementById('quickSaveName').addEventListener('keydown', e => {
+    if (e.key === 'Enter'){ e.preventDefault(); quickSaveOk(); }
+    else if (e.key === 'Escape'){ e.preventDefault(); quickSaveCancel(); }
+  });
   quickCode.addEventListener('input', () => { try { localStorage.setItem(QUICK_KEY, quickCode.value); } catch (err){} });
   quickCode.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); quickRun(); }
@@ -6148,6 +6397,9 @@ await py.runPythonAsync(window.__PY_CODE);
     openai: { kind: 'openai', model: 'gpt-4o-mini', base: 'https://api.openai.com/v1' },
     gemini: { kind: 'openai', model: 'gemini-2.5-flash', base: 'https://generativelanguage.googleapis.com/v1beta/openai' },
     openrouter: { kind: 'openai', model: 'openai/gpt-4o-mini', base: 'https://openrouter.ai/api/v1' },
+    groq: { kind: 'openai', model: 'llama-3.3-70b-versatile', base: 'https://api.groq.com/openai/v1' },
+    ollama: { kind: 'openai', model: 'llama3.2', base: 'http://localhost:11434/v1' },
+    lmstudio: { kind: 'openai', model: 'local-model', base: 'http://localhost:1234/v1' },
     compat: { kind: 'openai', model: '', base: '' }
   };
   const AI_PROV_NOTES = {
@@ -6155,13 +6407,16 @@ await py.runPythonAsync(window.__PY_CODE);
     openai: 'Usa a API da OpenAI. Exemplo de modelo: gpt-4o-mini.',
     gemini: 'Usa a API do Google Gemini no formato compatível com OpenAI. Exemplo de modelo: gemini-2.5-flash.',
     openrouter: 'Acesso a várias IAs pela OpenRouter, no formato compatível com OpenAI. Exemplo de modelo: openai/gpt-4o-mini.',
+    groq: 'Usa a API da Groq, no formato compatível com OpenAI. Exemplo de modelo: llama-3.3-70b-versatile.',
+    ollama: 'Roda modelos locais com o Ollama. Deixe a chave vazia. Exemplo de modelo: llama3.2. Pode ser preciso liberar a origem com OLLAMA_ORIGINS=* no Ollama.',
+    lmstudio: 'Roda modelos locais no LM Studio (servidor local). Deixe a chave vazia. O nome do modelo pode ser qualquer um aceito pelo LM Studio.',
     compat: 'Qualquer provedor com API no formato da OpenAI (Groq, Mistral, DeepSeek e outros). Informe o endereço da API e o modelo.'
   };
   const AI_ICONS = {
     side: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="15" y1="4" x2="15" y2="20"></line></svg>',
     float: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><rect x="10" y="9" width="8" height="7" rx="1"></rect></svg>'
   };
-  let aiKeyMem = '', aiAbort = null, aiLastErr = '', aiCtx = null, aiSel = null, aiText = '', aiPending = null, aiPendingPlan = null, aiRaf = 0, aiBusy = false;
+  let aiKeyMem = '', aiAbort = null, aiLastErr = '', aiLastLoc = null, aiCtx = null, aiSel = null, aiText = '', aiPending = null, aiPendingPlan = null, aiRaf = 0, aiBusy = false;
   let aiConv = [], aiPlans = [], aiCodeBlocks = [], aiMode = 'side', aiPrevMode = 'side', aiW = 420, aiHasMode = false, aiTick = 0, aiStartTs = 0;
   let aiAtts = [], aiAttSeq = 0, aiStick = true;
   try {
@@ -6171,7 +6426,7 @@ await py.runPythonAsync(window.__PY_CODE);
     if (+u.w >= 280) aiW = +u.w;
   } catch (err){}
   const aiOrigLog = log;
-  log = function(msg, type){ if (type === 'error') aiLastErr = String(msg).slice(0, 4000); return aiOrigLog.apply(this, arguments); };
+  log = function(msg, type, loc){ if (type === 'error'){ aiLastErr = String(msg).slice(0, 4000); aiLastLoc = loc || null; } return aiOrigLog.apply(this, arguments); };
   const aiEl = id => document.getElementById(id);
   const aiL = (pt, en) => LANG === 'en' ? en : pt;
   const aiLocal = b => /^https?:\/\/(localhost|127\.)/.test(b || '');
@@ -7093,7 +7348,7 @@ await py.runPythonAsync(window.__PY_CODE);
     aiStick = true;
     setTimeout(() => aiScroll(true), 0);
     const c = aiConfig();
-    aiShowSettings((!c.key && !aiLocal(c.base)) || !c.model || (c.provider === 'compat' && !c.base));
+    aiShowSettings((!c.key && !aiLocal(c.base || (AI_DEF[c.provider] && AI_DEF[c.provider].base))) || !c.model || (c.provider === 'compat' && !c.base));
     if (!aiEl('aiSettings').classList.contains('hidden')) aiEl('aiKey').focus(); else aiEl('aiPrompt').focus();
   }
   function aiClosePanel(){
