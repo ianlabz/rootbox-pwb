@@ -225,6 +225,21 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       overflow-x: hidden;
       padding-bottom: 8px;
     }
+    .disk-warn {
+      flex-shrink: 0;
+      margin: 0 10px 8px;
+      padding: 8px 9px;
+      border: 1px solid #5a4a1f;
+      background: rgba(220, 220, 170, 0.09);
+      border-radius: var(--radius);
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--text);
+    }
+    .disk-warn.hidden { display: none; }
+    .disk-warn b { color: var(--yellow); font-weight: 600; }
+    .disk-warn-names { margin-top: 4px; font-family: var(--mono); font-size: 10.5px; color: var(--text-dim); white-space: pre-wrap; word-break: break-all; }
+    .disk-warn-actions { display: flex; gap: 6px; margin-top: 7px; }
 
     /* ── Editor Area ───────────────────────────────── */
     .editor-area {
@@ -1302,6 +1317,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         </button>
       </div>
     </div>
+    <div class="disk-warn hidden" id="diskWarn">
+      <div id="diskWarnText"></div>
+      <div class="disk-warn-names" id="diskWarnNames"></div>
+      <div class="disk-warn-actions">
+        <button class="btn btn-sm primary" id="diskWarnReload">Recarregar</button>
+        <button class="btn btn-sm" id="diskWarnIgnore">Ignorar</button>
+      </div>
+    </div>
     <div class="sidebar-content" id="sidebarContent">
       <!-- Sidebar tree preview will be rendered here -->
     </div>
@@ -2120,7 +2143,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     "não foi possível salvar no disco:": "couldn't save to disk:",
     "Usa a API da Groq, no formato compatível com OpenAI. Exemplo de modelo: llama-3.3-70b-versatile.": "Uses the Groq API, in the OpenAI-compatible format. Example model: llama-3.3-70b-versatile.",
     "Roda modelos locais com o Ollama. Deixe a chave vazia. Exemplo de modelo: llama3.2. Pode ser preciso liberar a origem com OLLAMA_ORIGINS=* no Ollama.": "Runs local models with Ollama. Leave the key empty. Example model: llama3.2. You may need to allow the origin with OLLAMA_ORIGINS=* in Ollama.",
-    "Roda modelos locais no LM Studio (servidor local). Deixe a chave vazia. O nome do modelo pode ser qualquer um aceito pelo LM Studio.": "Runs local models in LM Studio (local server). Leave the key empty. The model name can be anything LM Studio accepts."
+    "Roda modelos locais no LM Studio (servidor local). Deixe a chave vazia. O nome do modelo pode ser qualquer um aceito pelo LM Studio.": "Runs local models in LM Studio (local server). Leave the key empty. The model name can be anything LM Studio accepts.",
+    "Recarregar": "Reload",
+    "Ignorar": "Ignore",
+    "A pasta mudou fora da ferramenta": "The folder changed outside the tool",
+    " novo(s)": " added",
+    " alterado(s)": " changed",
+    " removido(s)": " removed",
+    "a pasta no disco mudou por fora: ": "the folder on disk changed outside the tool: ",
+    "projeto recarregado do disco: ": "project reloaded from disk: ",
+    "mudanças externas ignoradas.": "external changes ignored."
   });
   function T(s){
     if (LANG !== 'en' || typeof s !== 'string') return s;
@@ -2477,7 +2509,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     aiUpdateSize();
     aiSend();
   });
-  document.getElementById('btnClearLog').addEventListener('click', () => { consoleLogEl.innerHTML = ''; });
+  document.getElementById('btnClearLog').addEventListener('click', () => {
+    consoleLogEl.innerHTML = '';
+    aiLastErr = ''; aiLastLoc = null;
+    const fb = document.getElementById('btnFixErr');
+    if (fb) fb.style.display = 'none';
+  });
   const btnCopyLog = document.getElementById('btnCopyLog');
   btnCopyLog.addEventListener('mousedown', e => e.preventDefault());
   btnCopyLog.addEventListener('click', async () => {
@@ -5062,10 +5099,101 @@ await py.runPythonAsync(window.__PY_CODE);
      PASTA DO COMPUTADOR (editar e salvar direto no disco)
   ═══════════════════════════════════════════════════════ */
   let diskRoot = null, diskTreeId = null;
+  let diskSnap = null, diskSnapTimer = 0, diskSnapGen = 0, diskWarnDiffs = null, diskSnapBusy = false, diskHoldUntil = 0, diskReloading = false;
   function diskActive(){ return !!(diskRoot && tree && tree.id === diskTreeId); }
+  async function diskScan(){
+    const map = new Map();
+    let count = 0;
+    async function walk(dir, prefix){
+      if (count >= 600) return;
+      for await (const ent of dir.entries()){
+        const name = ent[0], h = ent[1];
+        if (DROP_IGNORE.has(name)) continue;
+        const p = prefix + name;
+        if (h.kind === 'directory'){ map.set(p + '/', 'd'); await walk(h, p + '/'); }
+        else {
+          count++;
+          let m = 'f:?';
+          try { const f = await h.getFile(); m = 'f:' + f.size + ':' + f.lastModified; } catch (err){}
+          map.set(p, m);
+        }
+      }
+    }
+    try { await walk(diskRoot, ''); } catch (err){ return null; }
+    return map;
+  }
+  function diskTouch(){
+    if (!diskActive()) return;
+    diskHoldUntil = Date.now() + 800;
+    clearTimeout(diskSnapTimer);
+    diskSnapTimer = setTimeout(diskSnapRefresh, 300);
+  }
+  async function diskSnapRefresh(){
+    if (!diskActive()){ diskSnap = null; return; }
+    if (diskWarnDiffs) return;
+    const gen = ++diskSnapGen;
+    const map = await diskScan();
+    if (gen !== diskSnapGen || !diskActive() || diskWarnDiffs) return;
+    if (map) diskSnap = map;
+  }
+  function diskDiff(a, b){
+    const add = [], del = [], mod = [];
+    b.forEach((v, k) => { if (!a.has(k)) add.push(k); else if (a.get(k) !== v) mod.push(k); });
+    a.forEach((v, k) => { if (!b.has(k)) del.push(k); });
+    return { add: add, mod: mod, del: del };
+  }
+  function diskWarnHide(){
+    diskWarnDiffs = null;
+    const el = document.getElementById('diskWarn');
+    if (el) el.classList.add('hidden');
+  }
+  function diskWarnShow(d){
+    diskWarnDiffs = d;
+    const parts = [];
+    if (d.add.length) parts.push(d.add.length + T(' novo(s)'));
+    if (d.mod.length) parts.push(d.mod.length + T(' alterado(s)'));
+    if (d.del.length) parts.push(d.del.length + T(' removido(s)'));
+    const txt = document.getElementById('diskWarnText');
+    if (txt) txt.innerHTML = '<b>' + escapeHtml(T('A pasta mudou fora da ferramenta')) + '</b> (' + escapeHtml(parts.join(', ')) + ')';
+    const names = d.add.concat(d.mod, d.del);
+    const nEl = document.getElementById('diskWarnNames');
+    if (nEl) nEl.textContent = names.slice(0, 6).join('\n') + (names.length > 6 ? '\n+' + (names.length - 6) + '…' : '');
+    const el = document.getElementById('diskWarn');
+    if (el) el.classList.remove('hidden');
+    log(T('a pasta no disco mudou por fora: ') + parts.join(', ') + '.', 'warning');
+  }
+  async function diskCheck(){
+    if (!diskActive() || !diskSnap || diskWarnDiffs || diskSnapBusy) return;
+    if (Date.now() < diskHoldUntil) return;
+    if (document.visibilityState && document.visibilityState !== 'visible') return;
+    diskSnapBusy = true;
+    try {
+      const map = await diskScan();
+      if (!map || !diskActive() || !diskSnap || diskWarnDiffs) return;
+      const d = diskDiff(diskSnap, map);
+      if (d.add.length || d.mod.length || d.del.length) diskWarnShow(d);
+    } finally { diskSnapBusy = false; }
+  }
+  async function diskReload(){
+    if (!diskActive()){ log(T('nenhuma pasta do disco aberta. Use "Abrir pasta".'), 'warning'); return; }
+    const st = { count: 0, skipped: 0, capped: false }, list = [];
+    try { await walkHandle(diskRoot, '', list, st); }
+    catch (err){ log(T('não consegui ler a pasta: ') + err.message, 'error'); return; }
+    diskReloading = true;
+    try { await importList(list, st, { replace: true }); }
+    catch (err){ log(T('erro ao abrir a pasta:') + ' ' + err.message, 'error'); return; }
+    finally { diskReloading = false; }
+    if (!st.count) return;
+    diskTreeId = tree.id;
+    diskWarnHide();
+    diskSnap = await diskScan();
+    diskUI();
+    log(T('projeto recarregado do disco: ') + diskRoot.name, 'success');
+  }
   function diskUI(){
-    if (diskRoot && (!tree || tree.id !== diskTreeId)){
-      diskRoot = null; diskTreeId = null;
+    if (diskRoot && !diskReloading && (!tree || tree.id !== diskTreeId)){
+      diskRoot = null; diskTreeId = null; diskSnap = null;
+      diskWarnHide();
       log(T('desconectado da pasta do disco; o projeto continua só na ferramenta.'), 'info');
     }
     const b = document.getElementById('btnOpenDisk');
@@ -5082,11 +5210,13 @@ await py.runPythonAsync(window.__PY_CODE);
     const w = await fh.createWritable();
     await w.write(text);
     await w.close();
+    diskTouch();
   }
   async function diskMkdir(path){
     const parts = path.split('/').filter(Boolean);
     let dir = diskRoot;
     for (const s of parts) dir = await dir.getDirectoryHandle(s, { create: true });
+    diskTouch();
   }
   async function diskRemove(path){
     const parts = path.split('/').filter(Boolean);
@@ -5095,6 +5225,7 @@ await py.runPythonAsync(window.__PY_CODE);
     for (const s of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(s);
     try { await dir.removeEntry(parts[parts.length - 1], { recursive: true }); }
     catch (err){ if (err.name !== 'NotFoundError') throw err; }
+    diskTouch();
   }
   async function diskCopyDir(src, dst){
     for await (const ent of src.entries()){
@@ -5135,6 +5266,7 @@ await py.runPythonAsync(window.__PY_CODE);
       await diskCopyDir(src, d);
     }
     await srcDir.removeEntry(srcName, { recursive: true });
+    diskTouch();
   }
   async function diskApplyOps(ops){
     for (const o of ops){
@@ -5174,6 +5306,7 @@ await py.runPythonAsync(window.__PY_CODE);
     }
     try { await walk(tree, diskRoot); }
     catch (err){ log(T('erro ao salvar no disco: ') + err.message, 'error'); return; }
+    diskTouch();
     log(n + T(' arquivo(s) e ') + fN + T(' pasta(s) gravado(s) em "') + diskRoot.name + T('".'), 'success');
   }
   async function openDisk(){
@@ -5196,15 +5329,28 @@ await py.runPythonAsync(window.__PY_CODE);
     catch (err){ log(T('erro ao abrir a pasta:') + ' ' + err.message, 'error'); return; }
     if (!st.count) return;
     diskRoot = h; diskTreeId = tree.id;
+    diskWarnHide();
+    diskSnap = await diskScan();
     diskUI();
     log(T('pasta aberta: ') + h.name + T('. Ctrl+S grava todo o projeto no disco; novas pastas, renomear e excluir na árvore também alteram o disco.'), 'success');
   }
   function diskDisconnect(){
     if (!diskActive()){ log(T('nenhuma pasta do disco aberta.'), 'info'); return; }
-    diskRoot = null; diskTreeId = null; diskUI();
+    diskRoot = null; diskTreeId = null; diskSnap = null; diskWarnHide(); diskUI();
     log(T('desconectado da pasta do disco; o projeto continua só na ferramenta.'), 'info');
   }
   document.getElementById('btnOpenDisk').addEventListener('click', openDisk);
+  document.getElementById('diskWarnReload').addEventListener('click', diskReload);
+  document.getElementById('diskWarnIgnore').addEventListener('click', async () => {
+    if (!diskWarnDiffs) return;
+    const map = await diskScan();
+    if (map && diskActive()) diskSnap = map;
+    diskWarnHide();
+    log(T('mudanças externas ignoradas.'), 'info');
+  });
+  setInterval(diskCheck, 2500);
+  window.addEventListener('focus', diskCheck);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') diskCheck(); });
 
   /* ═══════════════════════════════════════════════════════
      HISTÓRICO POR ARQUIVO

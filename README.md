@@ -9,7 +9,7 @@
 **Structure**
 - Paste an ASCII folder tree (or build it by hand), validate it, and generate the project.
 - Import a folder or a `.zip` file (drag it in, or use "Import .pwb/.zip" in the project list). A single top folder in the ZIP becomes the project name.
-- Open a real folder from your computer and save straight to disk (Chrome/Edge). `Ctrl+S` writes the project to that folder.
+- Open a real folder from your computer and save straight to disk (Chrome/Edge). `Ctrl+S` writes the project to that folder. If files in that folder are added, changed or removed outside the tool, a warning appears in the sidebar with **Reload** and **Ignore**.
 - Export as ZIP or write the project to a folder. Images, fonts, audio and video are supported.
 - Projects save automatically in the browser (IndexedDB). Load, export (`.pwb`) or delete them from the project list.
 
@@ -80,7 +80,7 @@ MIT — see [LICENSE](LICENSE). Includes [JSZip](https://stuk.github.io/jszip/) 
 
 **Rootbox** é uma bancada de projetos que roda inteira no navegador: monte uma estrutura de pastas, edite os arquivos e rode o resultado (HTML, JavaScript e Python) num preview isolado. É um único `index.html`, sem servidor e sem instalação.
 
-- **Estrutura:** cole uma árvore de pastas, valide, gere o projeto, importe arrastando uma pasta ou um `.zip` (ou use "Importar .pwb/.zip" na lista de projetos) ou abra uma pasta real e salve direto nela (Chrome/Edge, com `Ctrl+S`). Exporte em ZIP. Os projetos são salvos automaticamente no navegador; carregue, exporte (`.pwb`) ou exclua na lista de projetos.
+- **Estrutura:** cole uma árvore de pastas, valide, gere o projeto, importe arrastando uma pasta ou um `.zip` (ou use "Importar .pwb/.zip" na lista de projetos) ou abra uma pasta real e salve direto nela (Chrome/Edge, com `Ctrl+S`; se a pasta mudar por fora, aparece um aviso na barra lateral com Recarregar ou Ignorar). Exporte em ZIP. Os projetos são salvos automaticamente no navegador; carregue, exporte (`.pwb`) ou exclua na lista de projetos.
 - **Editor:** cores, autocompletar, abas, busca e substituição no arquivo aberto, busca e substituição no projeto todo (`Ctrl+Shift+F`), paleta de comandos, histórico de versões por arquivo com diferenças, desfazer com `Ctrl+Z` / refazer com `Ctrl+Y`. Histórico do projeto (linha do tempo): cada mudança importante guarda um retrato; veja o que mudou e restaure o projeto para aquele ponto.
 - **Versões:** salve versões nomeadas do projeto com data e contagem de pastas e arquivos; restaure, baixe em `.pwb` ou exclua.
 - **IA (`Ctrl+I`):** com a sua própria chave de API (Anthropic ou compatível com OpenAI); a chave fica só no navegador. Atalhos preenchem endereço e modelo para Groq, Ollama e LM Studio. As mudanças aparecem como diferenças e só são aplicadas quando você aceita. Depois de aplicar, o Rootbox confere a sintaxe dos arquivos `.js` e `.json` alterados e avisa no chat se algum não compila. Respostas cortadas pelo limite de tamanho são continuadas automaticamente. O **modo foco** deixa o assistente ao lado do código e da árvore do projeto.
